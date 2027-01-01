@@ -6157,29 +6157,32 @@ function updateCitySignalLights(stage) {
   const key = sig.main + '|' + sig.cross;
   if (key === _lastSigStateKey) return;
   _lastSigStateKey = key;
-  _citySigLampMats.red.color.setHex(sig.main === 'RED' ? 0xff2d2d : 0x3a1418);
-  _citySigLampMats.amber.color.setHex(sig.main === 'AMBER' ? 0xffcc00 : 0x3d2b0c);
-  _citySigLampMats.greenArrow.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x0d2616);
-  _citySigLampMats.green.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x0d2616);
+  _citySigLampMats.red.color.setHex(sig.main === 'RED' ? 0xff2d2d : 0x260c10);
+  _citySigLampMats.amber.color.setHex(sig.main === 'AMBER' ? 0xffcc00 : 0x261a06);
+  _citySigLampMats.greenArrow.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x071a0e);
+  _citySigLampMats.green.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x071a0e);
   // 본선 방향과 직교하는 보행자 신호등: 본선 빨강(교차 초록)일 때 보행자 초록
   _citySigLampMats.pedRed.color.setHex(sig.pedMainWalk ? 0x3a1418 : 0xff2d2d);
   _citySigLampMats.pedGreen.color.setHex(sig.pedMainWalk ? 0x00ff66 : 0x0d2616);
   const sigNight = stage ? isStageHeadlightsActive(stage, player ? player.z : 0) : false;
-  const sigHex = sig.main === 'RED' ? 0xff2b33 : (sig.main === 'AMBER' ? 0xffbe0b : 0x10ff7a);
+  const sigHex = sig.main === 'RED' ? 0xff2b33 : (sig.main === 'AMBER' ? 0xffcc1a : 0x10ff7a);
+  // lampBack worldLX = -lx: RED(li=0, lx=-0.69 -> +0.69 좌측), AMBER(li=1, lx=-0.23 -> +0.23), GREEN(li=3, lx=+0.69 -> -0.69 우측)
   const sigLX = sig.main === 'RED' ? -0.69 : (sig.main === 'AMBER' ? -0.23 : 0.69);
-  const sigOpG = sigNight ? 0.56 : 0.22;
-  const sigOpS = sigNight ? 0.42 : 0.14;
+  const sigOpG = sigNight ? 0.88 : 0.62;
+  const sigOpS = sigNight ? 0.72 : 0.44;
   for (let i = 0; i < citySignalFlares.length; i++) {
     const sf = citySignalFlares[i];
     if (sf.glow) {
       sf.glow.position.x = sf.headX - sigLX;
       sf.glow.material.color.setHex(sigHex);
       sf.glow.material.opacity = sigOpG;
+      sf.glow.visible = true;
     }
     if (sf.streak) {
       sf.streak.position.x = sf.headX - sigLX;
       sf.streak.material.color.setHex(sigHex);
       sf.streak.material.opacity = sigOpS;
+      sf.streak.visible = true;
     }
   }
 }
@@ -6192,7 +6195,7 @@ function spawnCityCrossTraffic(stage) {
   }
   if (crossTrafficGroup && typeof clearGroup === 'function') clearGroup(crossTrafficGroup);
   crossTrafficCars = [];
-  citySignalFlares = [];
+  _lastSigStateKey = '';
   if (!stage || (stage.theme !== 'seoul' && stage.theme !== 'busan_city') || !cityIntersectionZs.length) return;
   const halfW = stage.roadWidth * 0.5;
   const crossSpan = halfW + 62;
@@ -6259,22 +6262,29 @@ function updateCityCrossTraffic(stage, dt) {
     if (!inView) continue;
 
     let wantStop = false;
-    // 자기 방향 정지선 거리 (진입 전만 확인)
+    let stopForPlayer = false;
+    // 자기 방향 정지선 거리 (진입 전 적/황 신호 정확히 정지, 이미 진입한 차량만 마저 통과)
     const stopX = ct.cx - ct.dirX * stopDistFromCenter;
     const distToStop = ct.dirX * (stopX - ct.x) - ct.halfL;
-    if (distToStop > 0 && distToStop < 34) {
+    if (sig.cross === 'GREEN') {
+      ct.stopForAmber = false;
+    } else if (distToStop > -0.35 && distToStop < 42) {
       if (sig.cross === 'RED') {
         wantStop = true;
+        ct.stopForAmber = false;
       } else if (sig.cross === 'AMBER') {
-        const stopNeed = Math.max(4.5, (ct.vLong * ct.vLong) / 20.0);
-        if (distToStop > stopNeed) wantStop = true;
+        const stopNeed = Math.max(4.0, (ct.vLong * ct.vLong) / 22.0);
+        if (ct.stopForAmber || distToStop > stopNeed) {
+          wantStop = true;
+          ct.stopForAmber = true; // 한 번 정지 결심한 황색불 차량은 정지선 앞에서 끝까지 정지
+        }
       }
     }
 
     // 같은 교차로·같은 방향 앞차 간격(gap) 유지
     let targetSpd = ct.cruiseSpeed;
     if (wantStop) {
-      targetSpd = distToStop <= 1.8 ? 0 : Math.min(targetSpd, Math.sqrt(2 * 5.2 * (distToStop - 1.6)));
+      targetSpd = distToStop <= 1.2 ? 0 : Math.min(targetSpd, Math.sqrt(2 * 6.5 * Math.max(0, distToStop - 1.0)));
     }
     for (let j = 0; j < crossTrafficCars.length; j++) {
       if (i === j) continue;
@@ -6282,8 +6292,18 @@ function updateCityCrossTraffic(stage, dt) {
       if (o.iz !== ct.iz || o.dirX !== ct.dirX) continue;
       const ahead = ct.dirX * (o.x - ct.x);
       const gap = ahead - ct.halfL - o.halfL;
-      if (ahead > 0 && gap < 14) {
-        targetSpd = Math.min(targetSpd, gap < 4.0 ? 0 : Math.min(o.vLong, ct.cruiseSpeed * Math.max(0, (gap - 4.0) / 10.0)));
+      if (ahead > 0 && gap < 16) {
+        targetSpd = Math.min(targetSpd, gap < 4.5 ? 0 : Math.min(o.vLong, ct.cruiseSpeed * Math.max(0, (gap - 4.5) / 11.5)));
+      }
+    }
+    // 교차로 진행 경로 내 정지/저속 플레이어 감지 → 옆에서 추돌하지 않도록 감속·정지
+    if (player && Math.abs(player.z - ct.laneZ) < ((player.halfL || 2.2) + (ct.halfW || 1.0) + 1.15)) {
+      const aheadP = ct.dirX * (player.x - ct.x);
+      const gapP = aheadP - ct.halfL - (player.halfW || 1.0);
+      if (aheadP > 0 && gapP < 24) {
+        stopForPlayer = true;
+        wantStop = true;
+        targetSpd = Math.min(targetSpd, gapP < 4.8 ? 0 : ct.cruiseSpeed * Math.max(0, (gapP - 4.8) / 19.2));
       }
     }
 
@@ -6298,16 +6318,28 @@ function updateCityCrossTraffic(stage, dt) {
       ct.speed = ct.vLong;
       ct.stoppedAtRed = false;
     } else {
-      // 직진 전용 부드러운 가감속 스무딩 (가속/제동률 제한 + 근접 damping)
+      // 직진 전용 부드러운 가감속 스무딩 (정지선/플레이어 근접 시 안전한 제동률 보장)
       const spdDiff = targetSpd - ct.vLong;
-      const rateLim = spdDiff > 0 ? 4.6 : (targetSpd < 0.5 && distToStop < 5.5 ? 11.0 : 7.2);
-      const dampedStep = spdDiff * Math.min(1, dt * 3.8);
+      const rateLim = spdDiff > 0 ? 4.6 : ((stopForPlayer || (wantStop && distToStop < 7.5)) ? 14.0 : 7.8);
+      const dampedStep = spdDiff * Math.min(1, dt * (wantStop ? 6.5 : 3.8));
       const maxStep = rateLim * dt;
       ct.vLong += Math.sign(dampedStep) * Math.min(Math.abs(dampedStep), maxStep);
       if (!Number.isFinite(ct.vLong) || ct.vLong < 0) ct.vLong = 0;
+      if (wantStop && targetSpd === 0 && ct.vLong < 0.25) ct.vLong = 0;
       ct.speed = ct.vLong;
-      ct.stoppedAtRed = (sig.cross === 'RED' && distToStop >= -0.5 && distToStop <= 6.0 && ct.vLong < 0.25);
+      const prevDistToStop = distToStop;
       ct.x += ct.dirX * ct.vLong * dt;
+      // 적/황 신호 정지 대기 중 정지선 오버슈트 방지 클램프
+      if (wantStop && !stopForPlayer && (sig.cross === 'RED' || sig.cross === 'AMBER') && prevDistToStop >= -0.35) {
+        const newDistToStop = ct.dirX * (stopX - ct.x) - ct.halfL;
+        if (newDistToStop < 0) {
+          ct.x = stopX - ct.dirX * ct.halfL;
+          ct.vLong = 0;
+          ct.speed = 0;
+        }
+      }
+      const postDistToStop = ct.dirX * (stopX - ct.x) - ct.halfL;
+      ct.stoppedAtRed = (sig.cross === 'RED' && postDistToStop >= -0.5 && postDistToStop <= 6.5 && ct.vLong < 0.35);
       ct.z = ct.laneZ;
       ct.yaw = ct.dirX > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
     }
@@ -6411,8 +6443,12 @@ function buildCity4LampSignalGantry(cx, cy, z, halfW) {
       const box = new THREE.Mesh(boxGeo, housingMat);
       box.position.set(headX, 6.55, faceZ);
       cg.add(box);
-      const sfGlow = addGlowSprite(cg, 0xff2b2b, headX, 6.55, faceZ - 0.24, 3.2, 0.0);
-      const sfStreak = addFlareStreak(cg, 0xff2b2b, headX, 6.55, faceZ - 0.26, 7.2, 0.95, 0.0);
+      const sfGlow = addGlowSprite(cg, 0x10ff7a, headX - 0.69, 6.55, faceZ - 0.36, 5.4, 0.68);
+      const sfStreak = addFlareStreak(cg, 0x10ff7a, headX - 0.69, 6.55, faceZ - 0.38, 12.8, 1.9, 0.48);
+      sfGlow.material.depthTest = false;
+      sfGlow.renderOrder = 18;
+      sfStreak.material.depthTest = false;
+      sfStreak.renderOrder = 19;
       citySignalFlares.push({ glow: sfGlow, streak: sfStreak, headX });
       [-0.69, -0.23, 0.23, 0.69].forEach((lx, li) => {
         // 정방향(+Z) 및 역방향 양면에서 모두 4등 신호가 선명히 보이도록 전/후면 모두 부착
@@ -6470,12 +6506,19 @@ function buildMountainFlashGantry(cx, cy, z, halfW) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.62, 0.36), housingMat);
     box.position.set(hx, 6.02, -0.18);
     gg.add(box);
-    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, toneMapped: false });
     const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), bulbMat);
     bulb.position.set(hx, 6.02, -0.38);
     bulb.rotation.y = Math.PI;
     gg.add(bulb);
     mountainFlashMats.push(bulbMat);
+    const mfGlow = addGlowSprite(gg, 0xffaa1a, hx, 6.02, -0.48, 4.8, 0.80);
+    const mfStreak = addFlareStreak(gg, 0xffbb22, hx, 6.02, -0.50, 11.0, 1.55, 0.60);
+    mfGlow.material.depthTest = false;
+    mfGlow.renderOrder = 18;
+    mfStreak.material.depthTest = false;
+    mfStreak.renderOrder = 19;
+    mountainFlashFlares.push({ glow: mfGlow, streak: mfStreak });
   });
   return gg;
 }
@@ -6485,6 +6528,7 @@ const NO_UTURN_TEX = (typeof document !== 'undefined') ? makeNoUTurnSignTex() : 
 const STRAIGHT_LEFT_TEX = (typeof document !== 'undefined') ? makeStraightLeftSignTex() : null;
 const ARROW_BARRICADE_TEX = (typeof document !== 'undefined') ? makeArrowBarricadeTex() : null;
 let mountainFlashMats = [];
+let mountainFlashFlares = [];
 
 function makeBusDestTex(txt) {
   const c = document.createElement('canvas');
@@ -6572,10 +6616,19 @@ function updateWorldChunkVisibility(playerZ, stage) {
       nightWindowMats[i].opacity = targetOp;
     }
   }
+  _lastSigStateKey = '';
   updateCitySignalLights(stage);
   const amberOn = Math.floor(stageTime * 2.1) % 2 === 0;
   for (let i = 0; i < amberBlinkerItems.length; i++) {
     amberBlinkerItems[i].color.setHex(amberOn ? 0xfbbf24 : 0x5c3d08);
+  }
+  for (let i = 0; i < mountainFlashMats.length; i++) {
+    mountainFlashMats[i].color.setHex(amberOn ? 0xfbbf24 : 0x3b2606);
+  }
+  for (let i = 0; i < mountainFlashFlares.length; i++) {
+    const mf = mountainFlashFlares[i];
+    if (mf.glow) { mf.glow.visible = amberOn; mf.glow.material.opacity = amberOn ? 0.80 : 0.0; }
+    if (mf.streak) { mf.streak.visible = amberOn; mf.streak.material.opacity = amberOn ? 0.60 : 0.0; }
   }
 }
 
@@ -6687,6 +6740,9 @@ function buildStageWorld(stage) {
   clearGroup(harborGroup);
   worldChunks = [];
   nightLampItems = [];
+  citySignalFlares = [];
+  mountainFlashFlares = [];
+  _lastSigStateKey = '';
   nightWindowMats = [];
   amberBlinkerItems = [];
   destructibleProps = [];
@@ -8480,7 +8536,7 @@ function initStage(idx) {
       laneOffset,
       lcState: 'NONE',       // 'NONE' | 'BLINK' | 'MOVING'
       lcBlinkTimer: 0,
-      lcCooldown: 5 + Math.random() * 9,
+      lcCooldown: 14 + Math.random() * 14,
       lcDir: 0,
       x: startX,
       z,
@@ -9877,6 +9933,12 @@ function updateSimulation(dt) {
       }
     }
   }
+  const LC_MIN_SPEED = 7.0; // 약 22.4 km/h 미만(정지/서행) 시 차선 변경 시작 및 횡이동 금지
+  let activeLaneChangers = 0;
+  for (let _li = 0; _li < activeTraffic.length; _li++) {
+    const _st = activeTraffic[_li].lcState;
+    if (_st === 'BLINK' || _st === 'MOVING') activeLaneChangers++;
+  }
   for (const t of activeTraffic) {
     if (t.hitCooldown > 0) t.hitCooldown -= dt;
     const tNight = isStageHeadlightsActive(stage, t.z);
@@ -9885,24 +9947,31 @@ function updateSimulation(dt) {
 
     // 전방 20~35m 내 충돌 위험 감지(다른 트래픽·플레이어·경찰차·로드블록) → 브레이크등 점등 후 자연스러운 감속/정지
     if (!t.isDisabled) {
-      const scanAhead = (ent, entSpeed = 0) => {
+      const scanAhead = (ent, entSpeed = 0, isPlayerEnt = false) => {
         const fwdDz = t.isOncoming ? (t.z - ent.z) : (ent.z - t.z);
         const gap = fwdDz - (t.halfL || 2.3) - (ent.halfL || 2.3);
-        // 범퍼 간 실제 차간거리 기준 안전한 추종 제동 (버스/8톤트럭 길이 반영)
-        if (fwdDz > 0 && gap < 28 && Math.abs(ent.x - t.x) < 1.85) {
+        const latTol = (t.halfW || 1.0) + (ent.halfW || 1.0) + (isPlayerEnt ? 0.6 : 0.4);
+        const lookDist = isPlayerEnt ? 40 : 32;
+        const stopGap = isPlayerEnt ? 5.8 : 6.2;
+        // 범퍼 간 실제 차간거리 + 차폭 기준 안전한 추종/정지 제동 (플레이어 전/후방 모두 포함)
+        if (fwdDz > 0 && gap < lookDist && Math.abs(ent.x - t.x) < latTol) {
           wantBrake = true;
-          const distFactor = gap < 6.5 ? 0 : Math.min(1, (gap - 6.5) / 21.5);
+          const distFactor = gap < stopGap ? 0 : Math.min(1, (gap - stopGap) / (lookDist - stopGap));
           const safeSpd = Math.min(entSpeed * 0.96, t.cruiseSpeed * distFactor);
           targetSpeed = Math.min(targetSpeed, Math.max(0, safeSpd));
+          if (isPlayerEnt && gap < stopGap + 0.5) t.brakingForPlayer = true;
           return true;
         }
         return false;
       };
+      t.brakingForPlayer = false;
       for (const other of activeTraffic) {
         if (other === t) continue;
-        if (scanAhead(other, other.isDisabled ? 0 : other.vLong)) break;
+        if (scanAhead(other, other.isDisabled ? 0 : other.vLong, false)) break;
       }
-      if (!t.isOncoming) scanAhead(player, Math.max(0, player.vLong));
+      // 정지/저속 플레이어를 후방·전방(반대 차로 역주행 진입 포함) 모두에서 인지해 부드럽게 정지
+      const relPlayerSpd = t.isOncoming ? Math.max(0, -(player.vLong || 0)) : Math.max(0, player.vLong || 0);
+      scanAhead(player, relPlayerSpd, true);
       for (const rb of roadblockCars) scanAhead(rb, 0);
       for (const p of policeCars) {
         if (p.state !== PoliceState.CRASHED) scanAhead(p, Math.max(0, p.vLong));
@@ -9965,11 +10034,12 @@ function updateSimulation(dt) {
       t.mtnPassState = 'NONE';
       t.vLong = Math.max(0, t.vLong); // #3 정지 차량 음수 드리프트 방지
     } else if (tPool.length >= 2) {
-      // 다차선 도로: 막혔을 때 즉시 빈 인접 같은 방향 차선으로 우회 시도, 평시에는 간헐적 차선 변경
+      // 다차선 도로: 충분한 속도(>= LC_MIN_SPEED) & 긴 쿨다운(14~28s) & 동시 변경 제한으로 직진 위주 자연 주행
       if (t.lcState === 'NONE') {
-        t.lcCooldown = (t.lcCooldown ?? 6) - dt;
-        const shouldBypass = wantBrake && !t.isDecorative;
-        if (shouldBypass || (t.lcCooldown <= 0 && !wantBrake && Math.abs(t.vLong) > 6)) {
+        t.lcCooldown = (t.lcCooldown ?? (14 + Math.random() * 14)) - dt;
+        const canStartLc = (t.vLong >= LC_MIN_SPEED) && !t.stoppedAtSignal && !t.isDecorative && (activeLaneChangers < 2);
+        const shouldBypass = canStartLc && wantBrake && t.brakingForPlayer && (t.lcCooldown <= 2.5);
+        if (canStartLc && (shouldBypass || (t.lcCooldown <= 0 && !wantBrake && Math.random() < 0.18))) {
           let allowedHwy = (stage.theme === 'highway') ? getAllowedHighwayLaneIndices(t.vehicleType, t.isOncoming) : null;
           if (stage.hasCenterBrt) {
             const brtIdx = t.isOncoming ? 0 : (tPool.length - 1);
@@ -9978,7 +10048,7 @@ function updateSimulation(dt) {
           const candidates = [];
           if (t.laneIndex > 0 && (!allowedHwy || allowedHwy.includes(t.laneIndex - 1))) candidates.push(t.laneIndex - 1);
           if (t.laneIndex < tPool.length - 1 && (!allowedHwy || allowedHwy.includes(t.laneIndex + 1))) candidates.push(t.laneIndex + 1);
-          const openCands = candidates.filter((idx) => isAdjacentLaneClear(tPool[idx], shouldBypass ? 12 : 16));
+          const openCands = candidates.filter((idx) => isAdjacentLaneClear(tPool[idx], 22));
           if (openCands.length > 0) {
             const candIdx = openCands[Math.floor(Math.random() * openCands.length)];
             const candOff = tPool[candIdx];
@@ -9986,37 +10056,49 @@ function updateSimulation(dt) {
             t.lcStartOff = t.laneOffset;
             t.lcTargetOff = candOff;
             t.lcProgress = 0;
-            t.lcDuration = shouldBypass ? 1.25 : 1.55;
+            t.lcDuration = shouldBypass ? 1.45 : 1.75;
             t.lcDir = candOff > t.laneOffset ? 1 : -1;
             t.lcState = 'BLINK';
-            t.lcBlinkTimer = shouldBypass ? 0.55 : (0.85 + Math.random() * 0.35);
+            t.lcBlinkTimer = shouldBypass ? 0.65 : (1.0 + Math.random() * 0.35);
+            activeLaneChangers++;
           } else {
-            t.lcCooldown = shouldBypass ? 0.8 : (3.5 + Math.random() * 4.5);
+            t.lcCooldown = 6.0 + Math.random() * 5.0;
           }
         }
       } else if (t.lcState === 'BLINK') {
-        t.lcBlinkTimer -= dt;
-        if (t.lcBlinkTimer <= 0) {
-          t.lcState = 'MOVING';
-          t.lcStartOff = t.laneOffset;
-          t.lcTargetOff = tPool[t.targetLaneIndex];
-          t.lcProgress = 0;
-          if (!t.lcDuration) t.lcDuration = 1.45;
+        if (t.vLong < LC_MIN_SPEED || t.stoppedAtSignal) {
+          // 정지/저속 진입 시 차선 변경 취소 (게걸음/슬라이딩 방지)
+          t.lcState = 'NONE';
+          t.lcDir = 0;
+          t.lcCooldown = 8.0 + Math.random() * 6.0;
+        } else {
+          t.lcBlinkTimer -= dt;
+          if (t.lcBlinkTimer <= 0) {
+            t.lcState = 'MOVING';
+            t.lcStartOff = t.laneOffset;
+            t.lcTargetOff = tPool[t.targetLaneIndex];
+            t.lcProgress = 0;
+            if (!t.lcDuration) t.lcDuration = 1.65;
+          }
         }
       } else if (t.lcState === 'MOVING') {
         const destOff = tPool[t.targetLaneIndex];
         const startOff = (t.lcStartOff !== undefined) ? t.lcStartOff : t.laneOffset;
-        t.lcDuration = t.lcDuration || 1.45;
-        t.lcProgress = Math.min(1, (t.lcProgress || 0) + dt / t.lcDuration);
-        const s = t.lcProgress * t.lcProgress * (3 - 2 * t.lcProgress); // smoothstep 보간
-        t.laneOffset = startOff + (destOff - startOff) * s;
+        t.lcDuration = t.lcDuration || 1.65;
+        // 정지/저속 시 횡이동 속도 비례 감쇠 (vLong === 0 -> 횡이동 0.000m!)
+        const speedRatio = Math.min(1, Math.max(0, t.vLong) / LC_MIN_SPEED);
+        if (speedRatio > 0.02) {
+          t.lcProgress = Math.min(1, (t.lcProgress || 0) + (dt * speedRatio) / t.lcDuration);
+          const s = t.lcProgress * t.lcProgress * (3 - 2 * t.lcProgress); // smoothstep 보간
+          t.laneOffset = startOff + (destOff - startOff) * s;
+        }
         if (t.lcProgress >= 1) {
           t.laneOffset = destOff;
           t.laneIndex = t.targetLaneIndex;
           t.lcState = 'NONE';
           t.lcDir = 0;
           t.lcProgress = 0;
-          t.lcCooldown = 6 + Math.random() * 10;
+          t.lcCooldown = 14 + Math.random() * 14;
         }
       }
     } else if (!t.isOncoming && tLaneCfg.oncomingOffsets.length > 0 && !t.isDecorative) {
@@ -10102,7 +10184,7 @@ function updateSimulation(dt) {
       // 출발/가속은 완만하게(4.8 u/s²), 앞차/신호 감속은 부드럽게(7.2 u/s²), 급박한 추돌 방지 시만 강한 제동(11.5 u/s²)
       const rateLim = spdDiff > 0
         ? 4.8
-        : ((wantBrake && clampedTarget < 1.0) ? 11.5 : 7.2);
+        : ((t.brakingForPlayer || (wantBrake && clampedTarget < 1.0)) ? 14.0 : 7.2);
       const dampedStep = spdDiff * Math.min(1, dt * 3.4);
       const maxStep = rateLim * dt;
       t.vLong = (t.vLong || 0) + Math.sign(dampedStep) * Math.min(Math.abs(dampedStep), maxStep);
@@ -11543,6 +11625,8 @@ window.onload = () => {
   requestAnimationFrame(animate);
 };
 
+window._setStageTime = (t) => { stageTime = t; _lastSigStateKey = ''; updateCitySignalLights(STAGES[currentStageIdx]); updateWorldChunkVisibility(player.z, STAGES[currentStageIdx]); };
+window._getSignalFlareDebug = () => ({ stageTime, sig: getCitySignalState(stageTime), cityFlares: citySignalFlares.length, sample: citySignalFlares[0] ? { x: citySignalFlares[0].glow.position.x, headX: citySignalFlares[0].headX, hex: citySignalFlares[0].glow.material.color.getHexString(), op: citySignalFlares[0].glow.material.opacity } : null, mtnFlares: mountainFlashFlares.length, mtnSample: mountainFlashFlares[0] ? { vis: mountainFlashFlares[0].glow.visible, op: mountainFlashFlares[0].glow.material.opacity } : null });
 window._getCitySignalDebug = () => ({ cycle: getCitySignalState(stageTime), intersections: cityIntersectionZs.length, crossTraffic: crossTrafficCars.length, signalMats: { r: _citySigLampMats.red.color.getHex(), a: _citySigLampMats.amber.color.getHex(), g: _citySigLampMats.green.color.getHex() } });
 </script>
 </body>
