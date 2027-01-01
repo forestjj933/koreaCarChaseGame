@@ -11503,7 +11503,10 @@ function animate(ts) {
 
   // [4, 5, 6, 8, 9, 11] 실시간 그래픽 효과 업데이트 + 안전 폴백 렌더링
   if (_skyDomeMesh) {
-    _skyDomeMesh.position.set(camera.position.x, camera.position.y + 193.73, camera.position.z);
+    // 6단계(부산 도심) 스카이실린더 수평선을 실제 게임 지평선 높이에 맞춰 하향 조정 (다른 단계 유지)
+    const _curStageSky = (typeof STAGES !== 'undefined' && typeof currentStageIdx !== 'undefined') ? STAGES[currentStageIdx] : null;
+    const _skyYOff = (_curStageSky && _curStageSky.theme === 'busan_city') ? 151.73 : 193.73;
+    _skyDomeMesh.position.set(camera.position.x, camera.position.y + _skyYOff, camera.position.z);
     if (_skyDomeMat && _skyDomeMat.uniforms) _skyDomeMat.uniforms.uTime.value = stageTime || 0;
   }
   if (sunLight.castShadow && sunLight.target && typeof player !== 'undefined') {
