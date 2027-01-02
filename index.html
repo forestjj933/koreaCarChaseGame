@@ -1386,9 +1386,9 @@ const STAGES = [
     timeLabel: '새벽',
     theme: 'seoul',
     length: 2600,
-    laneWidth: 3.85, totalLanes: 8, oncomingLanes: 4, forwardLanes: 4, hasDoubleYellowCenter: true, hasCenterBrt: true, medianWidth: 3.6,
+    laneWidth: 3.85, totalLanes: 8, oncomingLanes: 4, forwardLanes: 4, hasDoubleYellowCenter: true, hasCenterBrt: true, medianWidth: 0,
     shoulderWidth: 2.6,
-    roadWidth: 36.4,
+    roadWidth: 33.4,
     curveAmp1: 0,
     curveFreq1: 0.0044,
     curveAmp2: 0,
@@ -1428,9 +1428,9 @@ const STAGES = [
     timeLabel: '낮',
     theme: 'seoul',
     length: 2650,
-    laneWidth: 3.85, totalLanes: 8, oncomingLanes: 4, forwardLanes: 4, hasDoubleYellowCenter: true, hasCenterBrt: true, medianWidth: 3.6,
+    laneWidth: 3.85, totalLanes: 8, oncomingLanes: 4, forwardLanes: 4, hasDoubleYellowCenter: true, hasCenterBrt: true, medianWidth: 0,
     shoulderWidth: 2.6,
-    roadWidth: 36.4,
+    roadWidth: 33.4,
     curveAmp1: 0,
     curveFreq1: 0.0046,
     curveAmp2: 0,
@@ -1540,7 +1540,7 @@ const STAGES = [
     sunEnd: 0xc2d8ff,
     roadColor: 0x1e222d,
     shoulderColor: 0x334155,
-    groundColor: 0x12201a,
+    groundColor: 0x16241d,
     guardrailColor: 0xfacc15,
     headlightsOn: true,
     highwaySigns: false,
@@ -1630,7 +1630,7 @@ const STAGES = [
     skyStart: 0x38bdf8,
     skyEnd: 0xea580c,
     fogStart: 0xa18e8d,
-    fogEnd: 0x7c6e78,
+    fogEnd: 0x625866,
     fogNear: 128,
     fogFar: 490,
     ambientStart: 0xbae6fd,
@@ -1639,7 +1639,7 @@ const STAGES = [
     sunEnd: 0xffa366,
     roadColor: 0x2c3240,
     shoulderColor: 0x64748b,
-    groundColor: 0x215575,
+    groundColor: 0x1b2b3d,
     guardrailColor: 0xe2e8f0,
     headlightsOn: false,
     highwaySigns: true,
@@ -1682,7 +1682,7 @@ const STAGES = [
     sunEnd: 0x7ea6f5,
     roadColor: 0x20242e,
     shoulderColor: 0x3b4252,
-    groundColor: 0x16241d,
+    groundColor: 0x1a2a22,
     guardrailColor: 0xfde047,
     headlightsOn: true,
     highwaySigns: false,
@@ -2388,6 +2388,7 @@ const mirrorRT = new THREE.WebGLRenderTarget(640, 184, {
 mirrorRT.texture.wrapS = THREE.RepeatWrapping;
 mirrorRT.texture.repeat.x = -1;
 mirrorRT.texture.offset.x = 1;
+mirrorRT.texture.anisotropy = 4;
 const mirrorQuadScene = new THREE.Scene();
 const mirrorQuadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const mirrorQuad = new THREE.Mesh(
@@ -2797,7 +2798,7 @@ function updateHDRIEnvironmentForStage(stage) {
     _skyDomeMat.uniforms.uSunColor.value.setHex(p.sun);
   }
   if (typeof renderer.toneMappingExposure === 'number') {
-    renderer.toneMappingExposure = p.exp;
+    renderer.toneMappingExposure = Number.isFinite(p.exp) ? p.exp : 1.04;
   }
   if (typeof _finalCompositeMat !== 'undefined' && _finalCompositeMat && _finalCompositeMat.uniforms) {
     _finalCompositeMat.uniforms.uTint.value.set(p.tint[0], p.tint[1], p.tint[2]);
@@ -2859,7 +2860,7 @@ try {
     _postQuadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const _fsVert = 'varying vec2 vUv;\nvoid main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
     _brightPassMat = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: _mainSceneRT.texture }, uThreshold: { value: 0.78 } },
+      uniforms: { tDiffuse: { value: _mainSceneRT.texture }, uThreshold: { value: 0.81 } },
       vertexShader: _fsVert,
       fragmentShader:
         'uniform sampler2D tDiffuse;\nuniform float uThreshold;\nvarying vec2 vUv;\n' +
@@ -2890,7 +2891,7 @@ try {
       uniforms: {
         tScene: { value: _mainSceneRT.texture },
         tBloom: { value: _bloomRTA.texture },
-        uBloomStrength: { value: 0.72 },
+        uBloomStrength: { value: 0.68 },
         uTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
         uShadowTint: { value: new THREE.Vector3(0.90, 0.96, 1.08) },
         uContrast: { value: 1.08 },
@@ -3318,7 +3319,8 @@ function makeTintedGlassMat() {
   return mat;
 }
 const SHARED_GLASS_MAT = makeTintedGlassMat();
-const WHEELHOUSE_MAT = new THREE.MeshBasicMaterial({ color: 0x0a0d12, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+const WHEELHOUSE_MAT = new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.93, metalness: 0.0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const _archLipMatCache = new Map();
 
 // 차량 내부 장식 제거됨 (불투명 검정 유리 통일 + 경량화)
 
@@ -3513,47 +3515,68 @@ function buildSculptedLowerBody(parent, opts) {
 }
 
 // 입체 휠하우스: 차체 안쪽 매트블랙 이너 펜더 터널 + 차체 외곽 3D 아치 립
-function addWheelHouses(parent, positions, wRad, wWidth, bodyHalfW, archLipColor = 0x11151d) {
+function addWheelHouses(parent, positions, wRad, wWidth, bodyHalfW, archLipColor = 0x060608) {
+  if (!parent || !Array.isArray(positions) || !positions.length) return;
   const archR = wRad + 0.095;
   const wellInnerR = wRad + 0.088;
   // XY 평면의 RingGeometry(inner, outer, 18, 1, 0, Math.PI)는 +Y 상단 아치를 형성함
   const backDiscGeo = new THREE.CircleGeometry(wellInnerR, 16, 0, Math.PI);
-  const rimArchGeo = new THREE.RingGeometry(wRad + 0.068, wRad + 0.130, 18, 1, 0, Math.PI);
-  const lipTorusGeo = new THREE.TorusGeometry(wRad + 0.102, 0.026, 6, 16, Math.PI);
-  const lipMat = toonMat(archLipColor);
-  lipMat.userData = { archLipColor };
+  const rimArchGeo = new THREE.RingGeometry(wRad + 0.064, wRad + 0.132, 18, 1, 0, Math.PI);
+  const lipTorusGeo = new THREE.TorusGeometry(wRad + 0.102, 0.024, 6, 16, Math.PI);
+  // QA: 공유 매트블랙 아치 립 머티리얼 캐싱으로 드로우콜/메모리 낭비 방지
+  let lipMat = _archLipMatCache.get(archLipColor);
+  if (!lipMat) {
+    lipMat = new THREE.MeshStandardMaterial({ color: archLipColor, roughness: 0.90, metalness: 0.0 });
+    lipMat.userData = { archLipColor };
+    _archLipMatCache.set(archLipColor, lipMat);
+  }
 
   positions.forEach(([x, y, z]) => {
     const side = x >= 0 ? 1 : -1;
     const outerFaceX = side * (bodyHalfW !== undefined ? bodyHalfW : (Math.abs(x) + wWidth * 0.5 + 0.02));
-    const innerBackX = x - side * (wWidth * 0.5 + 0.05);
+    const innerBackX = x - side * (wWidth * 0.5 + 0.055);
+    const wellDepth = Math.round(Math.max(0.18, Math.abs(outerFaceX - innerBackX)) * 100) / 100;
+    const _lKey = `${wellInnerR.toFixed(3)}_${wellDepth.toFixed(2)}`;
+    if (!window._whLinerGeoCache) window._whLinerGeoCache = new Map();
+    let linerGeo = window._whLinerGeoCache.get(_lKey);
+    if (!linerGeo) {
+      linerGeo = new THREE.CylinderGeometry(wellInnerR, wellInnerR, wellDepth, 16, 1, true, 0, Math.PI);
+      // Cylinder +Y 축을 X 축으로 눕혀 상단 아치(+Y) 내부 라이너 형성
+      linerGeo.rotateZ(Math.PI / 2);
+      window._whLinerGeoCache.set(_lKey, linerGeo);
+    }
 
     const whGroup = new THREE.Group();
     whGroup.userData.isWheelHouse = true;
-    whGroup.userData.outerArchX = outerFaceX + side * 0.008;
+    whGroup.userData.outerArchX = outerFaceX + side * 0.014;
     whGroup.userData.wheelCenterX = x;
     whGroup.userData.wheelOuterX = Math.abs(x) + wWidth * 0.5;
     whGroup.userData.bodyHalfW = Math.abs(outerFaceX);
     whGroup.userData.archRadius = archR;
 
-    // 1) 안쪽 어두운 휠웰 백월 (타이어 안쪽 중심 y에 정확히 정렬 — 상단 틈 제거)
+    // 1) 안쪽 무광 검은색 휠웰 백월 (타이어 안쪽 중심 y에 정확히 정렬 — 차체 색 비침/구멍 제거)
     const backWall = new THREE.Mesh(backDiscGeo, WHEELHOUSE_MAT);
     backWall.position.set(innerBackX, y, z);
     backWall.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    backWall.userData.isWheelHouseBack = true;
     whGroup.add(backWall);
 
-    // 2) 상단 가로 검정 선(topCap 직육면체) 제거 → 부드러운 곡선 아치 림/립만 깔끔하게 유지
+    // 2) 상단 곡면 무광 검은색 이너 라이너 터널 (위·옆에서 봐도 내부가 완전한 무광 검정!)
+    const innerLiner = new THREE.Mesh(linerGeo, WHEELHOUSE_MAT);
+    innerLiner.position.set((outerFaceX + innerBackX) * 0.5, y, z);
+    innerLiner.userData.isWheelHouseLiner = true;
+    whGroup.add(innerLiner);
 
-    // 3) 외측 컷아웃 블랙 림 (차체 외곽 ±(bodyHalfW+0.012)에 표시 — Z-fighting 방지, 가운데는 비어 휠 노출)
+    // 3) 외측 컷아웃 무광 검정 림 (Z-fighting 방지 +0.014m 오프셋, 가운데는 비어 휠 노출)
     const archRim = new THREE.Mesh(rimArchGeo, WHEELHOUSE_MAT);
-    archRim.position.set(outerFaceX + side * 0.012, y, z);
+    archRim.position.set(outerFaceX + side * 0.014, y, z);
     archRim.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
     archRim.userData.isArchRim = true;
     whGroup.add(archRim);
 
-    // 4) 입체 펜더 아치 립 (3D 볼륨감)
+    // 4) 입체 펜더 아치 립 (무광 검정 테두리로 깔끔한 볼륨감)
     const lip = new THREE.Mesh(lipTorusGeo, lipMat);
-    lip.position.set(outerFaceX + side * 0.018, y, z);
+    lip.position.set(outerFaceX + side * 0.020, y, z);
     lip.rotation.y = Math.PI / 2;
     lip.userData.isArchLip = true;
     whGroup.add(lip);
@@ -3740,7 +3763,7 @@ function buildPlayerCar() {
 
   // 17인치급 실버 5스포크 알로이 휠 + 내부 레드 브레이크 캘리퍼 (외곽 0.8525 <= 0.880, 비돌출)
   const wPos = [[-pWX, pWheelRad, pZF], [pWX, pWheelRad, pZF], [-pWX, pWheelRad, pZR], [pWX, pWheelRad, pZR]];
-  addWheelHouses(g, wPos, pWheelRad, pWheelW, pHW, 0x11151d);
+  addWheelHouses(g, wPos, pWheelRad, pWheelW, pHW, 0x060608);
   g.userData.wheels = [];
   g.userData.frontWheelPivots = [];
   const wheelRootNodes = [];
@@ -3771,30 +3794,25 @@ function buildPlayerCar() {
   g.userData.bodyHalfL = pHL;
   g.userData.wheelbase = pZF - pZR;
 
-  // 전면 둥근 물방울형 헤드램프(다크 베젤 + 프로젝터 + 외측 주황 방향지시등)
+  // 전면 헤드램프/베젤/방향지시등 (3D 박스 제거 → 차체 면 텍스처 플레인)
   const hlBezelMat = toonMat(0x1e293b);
   const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8c9 });
   const ambMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-  const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.125, 0.06), hlMat);
-  hlL.position.set(-0.56, 0.65, pHL + 0.015);
-  const hlR = hlL.clone(); hlR.position.x = 0.56;
-  const hlBezelL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.155, 0.04), hlBezelMat);
-  hlBezelL.position.set(-0.60, 0.65, pHL + 0.004);
-  const hlBezelR = hlBezelL.clone(); hlBezelR.position.x = 0.60;
-  const fAmbL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.125, 0.06), ambMat);
-  fAmbL.position.set(-0.78, 0.65, pHL + 0.015);
-  const fAmbR = fAmbL.clone(); fAmbR.position.x = 0.78;
+  const hlL = makeFlatLampDecal(0.32, 0.125, hlMat, -0.56, 0.65, pHL + 0.018, 0);
+  const hlR = makeFlatLampDecal(0.32, 0.125, hlMat,  0.56, 0.65, pHL + 0.018, 0);
+  const hlBezelL = makeFlatLampDecal(0.46, 0.155, hlBezelMat, -0.60, 0.65, pHL + 0.012, 0);
+  const hlBezelR = makeFlatLampDecal(0.46, 0.155, hlBezelMat,  0.60, 0.65, pHL + 0.012, 0);
+  const fAmbL = makeFlatLampDecal(0.11, 0.125, ambMat, -0.78, 0.65, pHL + 0.018, 0);
+  const fAmbR = makeFlatLampDecal(0.11, 0.125, ambMat,  0.78, 0.65, pHL + 0.018, 0);
   g.add(hlBezelL, hlBezelR, fAmbL, fAmbR);
 
-  // 후면 둥근 물방울형 레드 테일램프 + 외측 하단 앰버/클리어 포인트 (HMSL 없음!)
+  // 후면 테일램프/후진등 (3D 박스 제거 → 차체 면 텍스처 플레인)
   const tlMat = new THREE.MeshBasicMaterial({ color: 0x7c101b });
-  const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.06), tlMat);
-  tlL.position.set(-0.60, 0.69, -pHL - 0.018);
-  const tlR = tlL.clone(); tlR.position.x = 0.60;
+  const tlL = makeFlatLampDecal(0.36, 0.16, tlMat, -0.60, 0.69, -pHL - 0.016, Math.PI);
+  const tlR = makeFlatLampDecal(0.36, 0.16, tlMat,  0.60, 0.69, -pHL - 0.016, Math.PI);
   const revMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
-  const revL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.075, 0.06), revMat);
-  revL.position.set(-0.60, 0.565, -pHL - 0.018);
-  const revR = revL.clone(); revR.position.x = 0.60;
+  const revL = makeFlatLampDecal(0.15, 0.075, revMat, -0.60, 0.565, -pHL - 0.016, Math.PI);
+  const revR = makeFlatLampDecal(0.15, 0.075, revMat,  0.60, 0.565, -pHL - 0.016, Math.PI);
 
   const hlGlowL = addGlowSprite(g, 0xfff3c4, -0.56, 0.65, pHL + 0.14, 1.95, 0.0);
   const hlGlowR = addGlowSprite(g, 0xfff3c4,  0.56, 0.65, pHL + 0.14, 1.95, 0.0);
@@ -4273,6 +4291,18 @@ function getTruck1tBoxSideMat() {
 
 function getVehicleLampFaceMat() { return null; }
 
+function makeFlatLampDecal(w, h, colorOrMat, x, y, z, rotY = 0, tag = null) {
+  const mat = (typeof colorOrMat === 'number')
+    ? new THREE.MeshBasicMaterial({ color: colorOrMat, depthWrite: true })
+    : colorOrMat;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(x, y, z);
+  if (rotY) m.rotation.y = rotY;
+  m.userData.isLampFacePlane = true;
+  if (tag) m.userData[tag] = true;
+  return m;
+}
+
 function _isProtectedVehiclePart(o) {
   let cur = o;
   while (cur) {
@@ -4325,9 +4355,7 @@ function applyDn8EdgeDetails(g, opts) {
   g.add(fPlane, rPlane, sPlaneL, sPlaneR);
 
   // 구조적 실루엣 소품 (심리스 호라이즌 DRL + 상어지느러미 안테나 + 트렁크 립 스포일러)
-  const horizonDrl = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.048, 0.05), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-  horizonDrl.position.set(0, yTop - 0.065, halfL + 0.015);
-  horizonDrl.userData.isHorizonDrl = true;
+  const horizonDrl = makeFlatLampDecal(w * 0.96, 0.048, 0xf8fafc, 0, yTop - 0.065, halfL + 0.018, 0, 'isHorizonDrl');
 
   const sharkFin = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.14, 4), toonMat(0x0d1118));
   sharkFin.position.set(0, roofY + 0.07, roofRearZ + 0.18);
@@ -4338,40 +4366,25 @@ function applyDn8EdgeDetails(g, opts) {
   trunkLip.position.set(0, yTop + 0.02, -halfL + 0.05);
   trunkLip.userData.isTrunkLip = true;
 
-  // === 실제 점등 램프 (전조등 + 2way DRL 윙 + H자 레드 테일/브레이크 + 후면 깜빡이 + 하단 소형 후진등) ===
+  // === 텍스처 플레인 점등 램프 (3D 박스 제거, 차체 면 밀착) ===
   const hBarMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-  const horizonTailBar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, 0.042, 0.028), hBarMat);
-  horizonTailBar.position.set(0, rearLampY + 0.065, -halfL - 0.026);
-  horizonTailBar.userData.isHorizonTailBar = true;
+  const horizonTailBar = makeFlatLampDecal(w * 0.94, 0.042, hBarMat, 0, rearLampY + 0.065, -halfL - 0.018, Math.PI, 'isHorizonTailBar');
 
-  const dn8HlL = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, 0.10, 0.032), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
-  dn8HlL.position.set(-(halfW - w * 0.14), yTop - 0.25, halfL + 0.026);
-  const dn8HlR = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, 0.10, 0.032), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
-  dn8HlR.position.set( (halfW - w * 0.14), yTop - 0.25, halfL + 0.026);
-  dn8HlL.userData.isDn8Lamp = true; dn8HlR.userData.isDn8Lamp = true;
+  const dn8HlL = makeFlatLampDecal(w * 0.16, 0.10, 0xfef9c3, -(halfW - w * 0.14), yTop - 0.25, halfL + 0.018, 0, 'isDn8Lamp');
+  const dn8HlR = makeFlatLampDecal(w * 0.16, 0.10, 0xfef9c3,  (halfW - w * 0.14), yTop - 0.25, halfL + 0.018, 0, 'isDn8Lamp');
 
-  const dn8DrlL = new THREE.Mesh(new THREE.BoxGeometry(w * 0.24, 0.050, 0.030), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-  dn8DrlL.position.set(-(halfW - w * 0.13), yTop - 0.065, halfL + 0.044);
-  dn8DrlL.userData.isTwoWayDrl = true;
-  const dn8DrlR = new THREE.Mesh(new THREE.BoxGeometry(w * 0.24, 0.050, 0.030), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-  dn8DrlR.position.set( (halfW - w * 0.13), yTop - 0.065, halfL + 0.044);
-  dn8DrlR.userData.isTwoWayDrl = true;
+  const dn8DrlL = makeFlatLampDecal(w * 0.24, 0.050, 0xf8fafc, -(halfW - w * 0.13), yTop - 0.065, halfL + 0.021, 0, 'isTwoWayDrl');
+  const dn8DrlR = makeFlatLampDecal(w * 0.24, 0.050, 0xf8fafc,  (halfW - w * 0.13), yTop - 0.065, halfL + 0.021, 0, 'isTwoWayDrl');
 
-  const dn8TurnRL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.052, 0.028), new THREE.MeshBasicMaterial({ color: 0x442a08 }));
-  dn8TurnRL.position.set(-(halfW - 0.16), rearLampY - 0.045, -halfL - 0.026);
-  const dn8TurnRR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.052, 0.028), new THREE.MeshBasicMaterial({ color: 0x442a08 }));
-  dn8TurnRR.position.set( (halfW - 0.16), rearLampY - 0.045, -halfL - 0.026);
+  const dn8TurnRL = makeFlatLampDecal(0.16, 0.052, 0x442a08, -(halfW - 0.16), rearLampY - 0.045, -halfL - 0.018, Math.PI);
+  const dn8TurnRR = makeFlatLampDecal(0.16, 0.052, 0x442a08,  (halfW - 0.16), rearLampY - 0.045, -halfL - 0.018, Math.PI);
 
-  const dn8RevL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.042, 0.028), new THREE.MeshBasicMaterial({ color: 0x334155 }));
-  dn8RevL.position.set(-(w * 0.20), yBot + 0.08, -halfL - 0.030);
-  const dn8RevR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.042, 0.028), new THREE.MeshBasicMaterial({ color: 0x334155 }));
-  dn8RevR.position.set( (w * 0.20), yBot + 0.08, -halfL - 0.030);
+  const dn8RevL = makeFlatLampDecal(0.13, 0.042, 0x334155, -(w * 0.20), yBot + 0.08, -halfL - 0.019, Math.PI);
+  const dn8RevR = makeFlatLampDecal(0.13, 0.042, 0x334155,  (w * 0.20), yBot + 0.08, -halfL - 0.019, Math.PI);
 
   const hEnds = [];
   [-1, 1].forEach((side) => {
-    const hEnd = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.15, 0.026), hBarMat);
-    hEnd.position.set(side * (halfW - 0.06), rearLampY, -halfL - 0.026);
-    hEnd.userData.isHBarEnd = true;
+    const hEnd = makeFlatLampDecal(0.045, 0.15, hBarMat, side * (halfW - 0.06), rearLampY, -halfL - 0.018, Math.PI, 'isHBarEnd');
     hEnds.push(hEnd);
     g.add(hEnd);
   });
@@ -4539,43 +4552,16 @@ function buildPoliceCar() {
   blueDot.position.set(0.24, 1.47, -0.08);
   g.add(redDot, blueDot);
 
-  // 후미등 / 브레이크등 / 후진등 / 비상등 (4.91m × 1.86m 비율 기준 동일 Z 평면, 0.01m 간격, zero overlap)
-  const brakeMatL = new THREE.MeshBasicMaterial({ color: 0x6b0c14 });
-  const brakeMatR = new THREE.MeshBasicMaterial({ color: 0x6b0c14 });
-  const brakeL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.09), brakeMatL);
-  brakeL.position.set(-0.52, 0.70, -2.485);
-  const brakeR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.09), brakeMatR);
-  brakeR.position.set(0.52, 0.70, -2.485);
-  const policeHmsl = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.075, 0.09), new THREE.MeshBasicMaterial({ color: 0x5c0a12 }));
-  policeHmsl.position.set(0, 1.39, -1.10);
-  const pHlMat = new THREE.MeshBasicMaterial({ color: 0xfff8c9 });
-  const pHlL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.08), pHlMat);
-  pHlL.position.set(-0.52, 0.64, 2.495);
-  const pHlR = pHlL.clone(); pHlR.position.x = 0.52;
+  // 일반순찰차: 구형 숨김 3D 등화류 박스 완전 삭제 → DN8 텍스처 플레인(_polDn8Lamps) + HMSL 플레인만 사용 (지붕 경광등은 3D 유지!)
+  const policeHmsl = makeFlatLampDecal(0.56, 0.075, 0x5c0a12, 0, 1.39, -1.10, Math.PI, 'isHmslDecal');
   const pBeamL = createLowBeamMesh(2.9, 19, -0.52, 2.52, 0.19); pBeamL.visible = false;
   const pBeamR = createLowBeamMesh(2.9, 19, 0.52, 2.52, 0.19); pBeamR.visible = false;
-  const pRevMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
-  const pRevL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.09), pRevMat);
-  pRevL.position.set(-0.24, 0.70, -2.485);
-  const pRevR = pRevL.clone(); pRevR.position.x = 0.24;
-  const pHazMat = new THREE.MeshBasicMaterial({ color: 0x442a08 });
-  const pHazGeoF = new THREE.BoxGeometry(0.16, 0.16, 0.08);
-  const pHazGeoR = new THREE.BoxGeometry(0.16, 0.16, 0.09);
-  const pHazFL = new THREE.Mesh(pHazGeoF, pHazMat); pHazFL.position.set(-0.80, 0.64, 2.495);
-  const pHazFR = pHazFL.clone(); pHazFR.position.x = 0.80;
-  const pHazRL = new THREE.Mesh(pHazGeoR, pHazMat); pHazRL.position.set(-0.80, 0.70, -2.485);
-  const pHazRR = pHazRL.clone(); pHazRR.position.x = 0.80;
   const pBarGlowR = addGlowSprite(g, 0xff2244, -0.44, 1.65, -0.08, 1.85, 0.0);
   const pBarGlowB = addGlowSprite(g, 0x2299ff, 0.44, 1.65, -0.08, 1.85, 0.0);
   const pTlGlowL = addGlowSprite(g, 0xff2233, -0.52, 0.70, -2.62, 1.05, 0.0);
   const pTlGlowR = addGlowSprite(g, 0xff2233, 0.52, 0.70, -2.62, 1.05, 0.0);
   addLicensePlates(g, 2.503, -2.523, 0.43, 0.40, false, true);
-  // 일반순찰차도 DN8 실차 램프와 겹치는 구형 사각 등화류 블록 숨김 처리
-  brakeL.visible = false; brakeR.visible = false;
-  pHlL.visible = false; pHlR.visible = false;
-  pRevL.visible = false; pRevR.visible = false;
-  pHazFL.visible = false; pHazFR.visible = false; pHazRL.visible = false; pHazRR.visible = false;
-  g.add(brakeL, brakeR, policeHmsl, pHlL, pHlR, pBeamL, pBeamR, pRevL, pRevR, pHazFL, pHazFR, pHazRL, pHazRR);
+  g.add(policeHmsl, pBeamL, pBeamR);
 
   // 피격 시 표시되는 소형 체력 바
   const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.20), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
@@ -4593,7 +4579,7 @@ function buildPoliceCar() {
   const polWheelRad = 0.33;
   const polWheelW = 0.24;
   const polWheelPos = [[-0.78, polWheelRad, 1.42], [0.78, polWheelRad, 1.42], [-0.78, polWheelRad, -1.42], [0.78, polWheelRad, -1.42]];
-  addWheelHouses(g, polWheelPos, polWheelRad, polWheelW, 0.93, 0x0a0d12);
+  addWheelHouses(g, polWheelPos, polWheelRad, polWheelW, 0.93, 0x060608);
   const frontWheelPivots = [];
   const policeWheels = [];
   const policeWheelRootNodes = [];
@@ -4754,34 +4740,26 @@ function buildUndercoverPoliceCar(colorHex = 0x11151d) {
   ducktail.userData.isDucktailSpoiler = true;
   g.add(antenna, ducktail);
 
-  // 두 줄 쿼드 헤드램프 (상·하 분리, 동일 Z 평면 정렬, Z-fighting 0건)
+  // 두 줄 쿼드 헤드램프 (3D 박스 제거 → 차체 면 텍스처 플레인)
   const qHlMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
-  const qHlTopL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.05), qHlMat);
-  qHlTopL.position.set(-0.62, 0.72, uHL + 0.022);
-  const qHlBotL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.05), qHlMat);
-  qHlBotL.position.set(-0.62, 0.635, uHL + 0.022);
-  const qHlTopR = qHlTopL.clone(); qHlTopR.position.x = 0.62;
-  const qHlBotR = qHlBotL.clone(); qHlBotR.position.x = 0.62;
+  const qHlTopL = makeFlatLampDecal(0.38, 0.042, qHlMat, -0.62, 0.72, uHL + 0.018, 0);
+  const qHlBotL = makeFlatLampDecal(0.38, 0.042, qHlMat, -0.62, 0.635, uHL + 0.018, 0);
+  const qHlTopR = makeFlatLampDecal(0.38, 0.042, qHlMat,  0.62, 0.72, uHL + 0.018, 0);
+  const qHlBotR = makeFlatLampDecal(0.38, 0.042, qHlMat,  0.62, 0.635, uHL + 0.018, 0);
 
-  // 두 줄 쿼드 레드 테일램프 (상·하 분리, 동일 Z 평면 정렬, Z-fighting 0건)
+  // 두 줄 쿼드 레드 테일램프 (3D 박스 제거 → 차체 면 텍스처 플레인)
   const qTlMatL = new THREE.MeshBasicMaterial({ color: 0x6b0c14 });
   const qTlMatR = new THREE.MeshBasicMaterial({ color: 0x6b0c14 });
-  const qTlTopL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.05), qTlMatL);
-  qTlTopL.position.set(-0.60, 0.755, -uHL - 0.022);
-  const qTlBotL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.05), qTlMatL);
-  qTlBotL.position.set(-0.60, 0.67, -uHL - 0.022);
-  const qTlTopR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.05), qTlMatR);
-  qTlTopR.position.set(0.60, 0.755, -uHL - 0.022);
-  const qTlBotR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.05), qTlMatR);
-  qTlBotR.position.set(0.60, 0.67, -uHL - 0.022);
+  const qTlTopL = makeFlatLampDecal(0.38, 0.042, qTlMatL, -0.60, 0.755, -uHL - 0.018, Math.PI);
+  const qTlBotL = makeFlatLampDecal(0.38, 0.042, qTlMatL, -0.60, 0.67, -uHL - 0.018, Math.PI);
+  const qTlTopR = makeFlatLampDecal(0.38, 0.042, qTlMatR,  0.60, 0.755, -uHL - 0.018, Math.PI);
+  const qTlBotR = makeFlatLampDecal(0.38, 0.042, qTlMatR,  0.60, 0.67, -uHL - 0.018, Math.PI);
 
-  const policeHmsl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.055, 0.06), new THREE.MeshBasicMaterial({ color: 0x5c0a12 }));
-  policeHmsl.position.set(0, 1.32, -1.16);
+  const policeHmsl = makeFlatLampDecal(0.48, 0.055, 0x5c0a12, 0, 1.32, -1.16, Math.PI, 'isHmslDecal');
 
   const pRevMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
-  const pRevL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.04), pRevMat);
-  pRevL.position.set(-0.30, 0.712, -uHL - 0.022);
-  const pRevR = pRevL.clone(); pRevR.position.x = 0.30;
+  const pRevL = makeFlatLampDecal(0.14, 0.10, pRevMat, -0.30, 0.712, -uHL - 0.018, Math.PI);
+  const pRevR = makeFlatLampDecal(0.14, 0.10, pRevMat,  0.30, 0.712, -uHL - 0.018, Math.PI);
 
   // 앞 그릴 및 전·후면 유리 안쪽 히든 청/적 스트로브 경광등 (루프 바 없음, 새 캐빈 비례 정렬!)
   const hiddenRedMat = new THREE.MeshBasicMaterial({ color: 0x3b0a12 });
@@ -4820,12 +4798,10 @@ function buildUndercoverPoliceCar(colorHex = 0x11151d) {
   const pBeamL = createLowBeamMesh(2.8, 19, -0.62, uHL + 0.04, 0.18); pBeamL.visible = false;
   const pBeamR = createLowBeamMesh(2.8, 19,  0.62, uHL + 0.04, 0.18); pBeamR.visible = false;
   const pHazMat = new THREE.MeshBasicMaterial({ color: 0x442a08 });
-  const pHazGeoF = new THREE.BoxGeometry(0.11, 0.12, 0.05);
-  const pHazGeoR = new THREE.BoxGeometry(0.11, 0.12, 0.05);
-  const pHazFL = new THREE.Mesh(pHazGeoF, pHazMat); pHazFL.position.set(-0.85, 0.678, uHL + 0.022);
-  const pHazFR = pHazFL.clone(); pHazFR.position.x = 0.85;
-  const pHazRL = new THREE.Mesh(pHazGeoR, pHazMat); pHazRL.position.set(-0.84, 0.712, -uHL - 0.022);
-  const pHazRR = pHazRL.clone(); pHazRR.position.x = 0.84;
+  const pHazFL = makeFlatLampDecal(0.11, 0.12, pHazMat, -0.85, 0.678, uHL + 0.018, 0);
+  const pHazFR = makeFlatLampDecal(0.11, 0.12, pHazMat,  0.85, 0.678, uHL + 0.018, 0);
+  const pHazRL = makeFlatLampDecal(0.11, 0.12, pHazMat, -0.84, 0.712, -uHL - 0.018, Math.PI);
+  const pHazRR = makeFlatLampDecal(0.11, 0.12, pHazMat,  0.84, 0.712, -uHL - 0.018, Math.PI);
 
   // 전면/후면 번호판 (그릴·디퓨저 간섭 0건)
   addLicensePlates(g, uHL + 0.052, -uHL - 0.056, 0.49, 0.49, false, false);
@@ -4844,7 +4820,7 @@ function buildUndercoverPoliceCar(colorHex = 0x11151d) {
 
   // 19인치급 스포티 5스포크 휠 + 내부 레드 브레이크 캘리퍼 (앞 0.908 <= 0.925, 뒤 0.9195 <= 0.925)
   const uWheelPos = [[-uXF, uWheelRad, uZF], [uXF, uWheelRad, uZF], [-uXR, uWheelRad, uZR], [uXR, uWheelRad, uZR]];
-  addWheelHouses(g, uWheelPos, uWheelRad, uWheelWR, uHW, 0x0b0f17);
+  addWheelHouses(g, uWheelPos, uWheelRad, uWheelWR, uHW, 0x060608);
   const frontWheelPivots = [];
   const uWheels = [];
   const uWheelRootNodes = [];
@@ -4922,6 +4898,7 @@ const TRAFFIC_SPECS = {
   truck8t:  { w: 2.495, h: 3.700, l: 9.660, halfW: 1.2475, halfL: 4.830, bodyY: 0.72, bodyH: 0.38, cabH: 2.28, cabL: 2.15, cabZ: 3.755, cabW: 2.42, cargoH: 2.66, cargoL: 7.22, cargoZ: -1.22, wRad: 0.46, wWidthF: 0.275, wWidthR: 0.20, wXF: 1.03, wXR: 0.93, wZF: 3.270, wZR: -2.130, isRefrigeratedBoxVan: true, isOpenBed: false },
   bus:      { w: 2.490, h: 3.310, l: 10.995, halfW: 1.245, halfL: 5.4975, bodyY: 1.62, bodyH: 2.48, cabH: 0.0, cabL: 0, cabZ: 0, cabW: 0, wRad: 0.478, wWidthF: 0.275, wWidthR: 0.20, wXF: 1.030, wXR: 0.9275, wZF: 2.8475, wZR: -2.5525 },
 };
+
 
 function getTrafficColor(vehicleType, stageTheme, idx) {
   // #14: 승용차/SUV 무채색 전용 (흰색·은색·회색·진회색·검정)
@@ -5023,32 +5000,24 @@ function applySorentoMq4Details(g, opts) {
     rail.userData.isSuvRoofRail = true;
     g.add(rail);
 
-    // 전면 수평 DRL 연장선 (2way: 흰색 DRL <-> 주황색 방향지시등 점멸)
-    const drlBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.028, 0.028), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-    drlBar.position.set(side * (hw - 0.31), 0.935, hl + 0.026);
-    drlBar.userData.isSuvDrlExtension = true;
+    // 전면 수평 DRL 연장선 (텍스처 플레인)
+    const drlBar = makeFlatLampDecal(0.38, 0.028, 0xf8fafc, side * (hw - 0.31), 0.935, hl + 0.018, 0, 'isSuvDrlExtension');
     drlBar.userData.isTwoWayDrl = true;
     if (side < 0) mq4Lamps.drlR.push(drlBar); else mq4Lamps.drlL.push(drlBar);
 
-    // 전면 세로형 LED 헤드램프 코어
-    const hlCore = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.23, 0.022), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
-    hlCore.position.set(side * (hw - 0.14), 0.79, hl + 0.026);
+    // 전면 세로형 LED 헤드램프 코어 (텍스처 플레인)
+    const hlCore = makeFlatLampDecal(0.065, 0.23, 0xfff8dc, side * (hw - 0.14), 0.79, hl + 0.018, 0);
     mq4Lamps.hl.push(hlCore);
 
-    // 후면 쌍기둥 세로형 테일램프 LED 코어
+    // 후면 쌍기둥 세로형 테일램프 LED 코어 (텍스처 플레인)
     const sideRedMat = new THREE.MeshBasicMaterial({ color: 0x7c101b });
-    const tlBarOut = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.26, 0.022), sideRedMat);
-    tlBarOut.position.set(side * (hw - 0.105), 0.91, -hl - 0.024);
-    const tlBarIn = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.26, 0.022), sideRedMat);
-    tlBarIn.position.set(side * (hw - 0.215), 0.91, -hl - 0.024);
-    const tlBarTop = new THREE.Mesh(new THREE.BoxGeometry(0.144, 0.032, 0.022), sideRedMat);
-    tlBarTop.position.set(side * (hw - 0.16), 1.035, -hl - 0.024);
+    const tlBarOut = makeFlatLampDecal(0.034, 0.26, sideRedMat, side * (hw - 0.105), 0.91, -hl - 0.018, Math.PI);
+    const tlBarIn = makeFlatLampDecal(0.034, 0.26, sideRedMat, side * (hw - 0.215), 0.91, -hl - 0.018, Math.PI);
+    const tlBarTop = makeFlatLampDecal(0.144, 0.032, sideRedMat, side * (hw - 0.16), 1.035, -hl - 0.018, Math.PI);
     mq4Lamps.tl.push(tlBarOut, tlBarIn, tlBarTop);
 
-    // 하단 좌우 소형 후진등
-    const smallRev = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.034, 0.022), new THREE.MeshBasicMaterial({ color: 0x334155 }));
-    smallRev.position.set(side * 0.44, 0.40, -hl - 0.026);
-    smallRev.userData.isSuvReverseLight = true;
+    // 하단 좌우 소형 후진등 (텍스처 플레인)
+    const smallRev = makeFlatLampDecal(0.18, 0.034, 0x334155, side * 0.44, 0.40, -hl - 0.018, Math.PI, 'isSuvReverseLight');
     mq4Lamps.rev.push(smallRev);
 
     g.add(drlBar, hlCore, tlBarOut, tlBarIn, tlBarTop, smallRev);
@@ -5121,159 +5090,161 @@ function buildTrafficCar(colorHex, vehicleType = 'sedan') {
   const isBoxyCommercial = (vehicleType === 'truck1t' || vehicleType === 'truck8t' || vehicleType === 'bus');
 
   if (vehicleType === 'bus') {
-    // 뉴 슈퍼 에어로시티 공식 비율: L=10.995, W=2.490, H=3.310, WB=5.400 (로고/회사명 제외)
-    const bMat = toonMat(colorHex);
-    const darkMat = toonMat(0x11151d);
-    const bumperMat = toonMat(0x334155);
-    const silverMat = toonMat(0xcbd5e1);
-    const acWhiteMat = toonMat(0xe2e8f0);
+    // 버스 단일 박스화: 그린하우스 상단까지 매끈한 직육면체 1개 + 필러·창문·문짝·루버·마커·범퍼 모두 텍스처로 통합!
     const hw = sp.w * 0.5;   // 1.245
     const hl = sp.l * 0.5;   // 5.4975
+    const boxBot = 0.38;
+    const boxH = 2.72;       // top = 3.10m (지붕 포드/에어컨 덩어리 없는 깔끔한 단일 박스)
+    const boxCy = boxBot + boxH * 0.5;
+    const bodyHexStr = '#' + new THREE.Color(colorHex).getHexString();
+    const isOrangeBus = (colorHex === 0xe87b1e);
+    const isSkyBus = (colorHex === 0x4ea8de);
 
-    // 하부 차체 (실제 전·후륜 휠아치 컷아웃: wZF=+2.8475, wZR=-2.5525, WB=5.400m)
-    buildSculptedLowerBody(g, {
-      w: sp.w, l: sp.l, yBot: 0.38, yTop: 1.48,
-      wheelZs: [sp.wZR, sp.wZF], wRad: sp.wRad,
-      mat: bMat, archClearance: 0.095, outlineScale: 1.012,
-    });
-    // 상단 루프 패널 (top = 2.86m)
-    const busRoof = new THREE.Mesh(new THREE.BoxGeometry(sp.w, 0.28, sp.l), bMat);
-    busRoof.position.y = 2.72;
-    g.add(busRoof);
-
-    // (버스 실내 장식 제거 — 불투명 검정 유리 통일)
-
-    // 전방/측방/후방 짙은 반투명 유리 띠
-    const busWinL = new THREE.Mesh(new THREE.PlaneGeometry(sp.l - 0.32, 1.12), SHARED_GLASS_MAT);
-    busWinL.position.set(hw + 0.005, 2.04, 0);
-    busWinL.rotation.y = Math.PI / 2;
-    busWinL.userData = { isGlass: true, glassSide: 'side' };
-    const busWinR = new THREE.Mesh(new THREE.PlaneGeometry(sp.l - 0.32, 1.12), SHARED_GLASS_MAT);
-    busWinR.position.set(-hw - 0.005, 2.04, 0);
-    busWinR.rotation.y = -Math.PI / 2;
-    busWinR.userData = { isGlass: true, glassSide: 'side' };
-    const busFrontGlass = new THREE.Mesh(new THREE.PlaneGeometry(sp.w - 0.16, 1.24), SHARED_GLASS_MAT);
-    busFrontGlass.position.set(0, 1.98, hl + 0.01);
-    busFrontGlass.userData = { isGlass: true, glassSide: 'front' };
-    const busRearGlass = new THREE.Mesh(new THREE.PlaneGeometry(sp.w - 0.26, 0.92), SHARED_GLASS_MAT);
-    busRearGlass.position.set(0, 2.12, -hl - 0.01);
-    busRearGlass.rotation.y = Math.PI;
-    busRearGlass.userData = { isGlass: true, glassSide: 'rear' };
-    g.add(busWinL, busWinR, busFrontGlass, busRearGlass);
-
-    // ExtrudeGeometry 기반 검정 창틀/필러 (유리 상/하단 1.48~2.60m 정확히 밀착)
-    [-1, 1].forEach((side) => {
-      [-5.18, -3.50, -1.75, 0.0, 1.95, 3.85, 5.18].forEach((pz) => {
-        const pil = makeExtrudedTaperedPillar(
-          [[pz - 0.045, 1.48], [pz + 0.045, 1.48], [pz + 0.045, 2.60], [pz - 0.045, 2.60]],
-          1.48, 2.60, hw, hw, side, 0.045, 0.012, darkMat, 'isBusExtrudedPillar'
-        );
-        g.add(pil);
-      });
-    });
-
-    // 우측(인도 측 -X) 2도어 레이아웃: 앞쪽 전문(폴딩) + 중간 중문(슬라이딩/폴딩)
-    const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.92, 0.92), darkMat);
-    frontDoor.position.set(-hw - 0.008, 1.38, 4.46);
-    frontDoor.userData.isBusFrontDoor = true;
-    const frontDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.12, 0.72), SHARED_GLASS_MAT);
-    frontDoorGlass.position.set(-hw - 0.01, 1.72, 4.46);
-    const midDoor = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.92, 1.02), bMat);
-    midDoor.position.set(-hw - 0.008, 1.38, 0.25);
-    midDoor.userData.isBusMidDoor = true;
-    const midDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.94, 1.06), darkMat);
-    midDoorFrame.position.set(-hw - 0.004, 1.38, 0.25);
-    const midDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.94, 0.80), SHARED_GLASS_MAT);
-    midDoorGlass.position.set(-hw - 0.01, 1.76, 0.25);
-    g.add(frontDoor, frontDoorGlass, midDoorFrame, midDoor, midDoorGlass);
-
-    // 측면 하단 스커트 주황색 사이드 마커 램프 + 후면 측면 엔진룸 루버 에어벤트
-    const markerMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-    [-1, 1].forEach((side) => {
-      [-3.95, -1.30, 1.45, 3.60].forEach((mz) => {
-        const marker = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.14), markerMat);
-        marker.position.set(side * (hw + 0.008), 0.62, mz);
-        marker.userData.isSideMarker = true;
-        g.add(marker);
-      });
-      // 후면 측면 엔진룸 루버
-      const sideLouver = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.42, 0.96), darkMat);
-      sideLouver.position.set(side * (hw + 0.008), 0.88, -4.35);
-      sideLouver.userData.isEngineSideLouver = true;
-      g.add(sideLouver);
-    });
-
-    // 지붕 위: 전면/중앙 CNG 유선형 탱크 커버 + 중간 화이트 에어컨 유닛 (상단 정확히 3.310m)
-    const cngCover = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.45, 3.60), bMat);
-    cngCover.position.set(0, 3.085, 2.55); // top = 3.310m exact!
-    cngCover.userData.isBusCngCover = true;
-    const roofAc = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.30, 3.10), acWhiteMat);
-    roofAc.position.set(0, 3.01, -1.25);
-    roofAc.userData.isBusRoofAc = true;
-    g.add(cngCover, roofAc);
-
-    // 전면: 상단 블랙 행선지 전광판 하우징(무문자 클린) + 듀얼 와이퍼 + 중앙 실버 포인트 바 + 다크그레이 범퍼
-    const destHousing = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.28, 0.06), darkMat);
-    destHousing.position.set(0, 2.66, hl + 0.025);
-    destHousing.userData.isBusDestHousing = true;
-    [-0.45, 0.45].forEach((wx) => {
-      const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.62, 0.03), darkMat);
-      wiper.position.set(wx, 1.62, hl + 0.03);
-      wiper.rotation.z = wx < 0 ? -0.18 : 0.18;
-      wiper.userData.isBusWiper = true;
-      g.add(wiper);
-    });
-    const frontSilverBar = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.06, 0.035), silverMat);
-    frontSilverBar.position.set(0, 1.04, hl + 0.022);
-    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.99, 0.36, 0.10), bumperMat);
-    frontBumper.position.set(0, 0.56, hl + 0.005);
-    g.add(destHousing, frontSilverBar, frontBumper);
-
-    // 후면: 유리 아래 블랙 가로 통풍 루버 바 + 중앙 실버 가로 트림 바 + 좌우 타공형 엔진 냉각 벤트 + 다크그레이 범퍼
-    const rearLouverBar = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.80, 0.22, 0.04), darkMat);
-    rearLouverBar.position.set(0, 1.54, -hl - 0.015);
-    rearLouverBar.userData.isRearLouverBar = true;
-    const rearSilverBar = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.82, 0.10, 0.038), silverMat);
-    rearSilverBar.position.set(0, 1.24, -hl - 0.015);
-    [-0.78, 0.78].forEach((vx) => {
-      const coolVent = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.03), darkMat);
-      coolVent.position.set(vx, 0.92, -hl - 0.015);
-      coolVent.userData.isRearCoolingVent = true;
-      g.add(coolVent);
-    });
-    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.99, 0.36, 0.10), bumperMat);
-    rearBumper.position.set(0, 0.56, -hl - 0.005);
-    g.add(rearLouverBar, rearSilverBar, rearBumper);
-
-    // 부산 도심 버스 2종(하늘색 169 일반 / 주황색 1003 급행) 화이트 스플래시 측면 데칼 (미반전, Z-fighting 0건)
-    if (colorHex === 0x4ea8de || colorHex === 0xe87b1e) {
-      const isOrangeBus = (colorHex === 0xe87b1e);
-      const busTex = isOrangeBus ? BUSAN_BUS_ORANGE_TEX : BUSAN_BUS_SKY_TEX;
-      if (busTex) {
-        const decalMat = new THREE.MeshBasicMaterial({ map: busTex, transparent: true, side: THREE.FrontSide });
-        const dL = new THREE.Mesh(new THREE.PlaneGeometry(4.40, 0.96), decalMat);
-        dL.position.set(hw + 0.011, 0.94, 0.20);
-        dL.rotation.y = Math.PI / 2;
-        dL.userData.isBusanSplashDecal = true;
-        const dR = new THREE.Mesh(new THREE.PlaneGeometry(4.40, 0.96), decalMat);
-        dR.position.set(-hw - 0.011, 0.94, 0.20);
-        dR.rotation.y = -Math.PI / 2;
-        dR.userData.isBusanSplashDecal = true;
-        g.add(dL, dR);
-      }
-      // 주황색 급행버스 전면 하단 헤드램프/범퍼 코너 흰색 포인트
-      if (isOrangeBus) {
-        const cornerWhite = toonMat(0xf8fafc);
-        [-1, 1].forEach((side) => {
-          const cw = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.05), cornerWhite);
-          cw.position.set(side * (hw - 0.14), 0.78, hl + 0.016);
-          cw.userData.isBusanOrangeCorner = true;
-          g.add(cw);
+    if (!window._busBoxMatCache) window._busBoxMatCache = {};
+    const cKey = String(colorHex);
+    let busMats = window._busBoxMatCache[cKey];
+    if (!busMats) {
+      const mkSideTex = (withDoors) => {
+        const cv = document.createElement('canvas');
+        cv.width = 1024; cv.height = 256;
+        const ctx = cv.getContext('2d');
+        // 차체 베이스 컬러
+        ctx.fillStyle = bodyHexStr;
+        ctx.fillRect(0, 0, 1024, 256);
+        // 부산 도심 버스 화이트 스플래시 포인트 (텍스처 통합)
+        if (isSkyBus || isOrangeBus) {
+          ctx.fillStyle = 'rgba(248,250,252,0.88)';
+          ctx.beginPath();
+          ctx.moveTo(220, 215); ctx.lineTo(790, 145); ctx.lineTo(830, 195); ctx.lineTo(260, 232);
+          ctx.closePath(); ctx.fill();
+        }
+        // 상단 그린하우스 창문 띠 (불투명 다크 글라스)
+        ctx.fillStyle = '#0c121c';
+        ctx.fillRect(24, 28, 976, 102);
+        // 필러(창틀 칸막이) — 3D 박스 대신 텍스처 라인으로만 표현
+        ctx.fillStyle = '#18202c';
+        [170, 330, 495, 665, 835].forEach((px) => ctx.fillRect(px - 6, 26, 12, 106));
+        // 창문 상단 은은한 반사 하이라이트
+        ctx.fillStyle = 'rgba(148,163,184,0.16)';
+        ctx.fillRect(28, 32, 968, 18);
+        // 하단 범퍼/스커트 다크 라인
+        ctx.fillStyle = '#253042';
+        ctx.fillRect(0, 224, 1024, 32);
+        // 후면 엔진룸 루버(텍스처)
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(withDoors ? 36 : 892, 154, 96, 52);
+        ctx.fillStyle = '#334155';
+        for (let ly = 160; ly < 204; ly += 7) ctx.fillRect(withDoors ? 40 : 896, ly, 88, 3);
+        // 사이드 마커 앰버 포인트(텍스처)
+        ctx.fillStyle = '#f97316';
+        [120, 380, 640, 885].forEach((mx) => ctx.fillRect(mx, 234, 18, 7));
+        // 버스 휠하우스 복원(텍스처 아치): 전륜(wZF=+2.8475)·후륜(wZR=-2.5525) 정확한 위치에 매트 블랙 휠웰
+        const _wZs = [sp.wZF, sp.wZR];
+        ctx.fillStyle = '#060608';
+        _wZs.forEach((wz) => {
+          const uRaw = (wz + hl) / sp.l;
+          const u = withDoors ? (1.0 - uRaw) : uRaw;
+          const ax = u * 1024;
+          const rx = ((sp.wRad + 0.14) / sp.l) * 1024;
+          const ry = ((sp.wRad + 0.13) / boxH) * 256;
+          ctx.beginPath();
+          ctx.ellipse(ax, 256, rx, ry, 0, Math.PI, 0, false);
+          ctx.closePath();
+          ctx.fill();
         });
-      }
+        // 우측(인도 측) 앞문·중문 (3D 문짝 대신 텍스처로만 표현)
+        if (withDoors) {
+          // 앞문 (전문)
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(880, 28, 86, 204);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(886, 36, 34, 114);
+          ctx.fillRect(926, 36, 34, 114);
+          // 중문 (슬라이딩/폴딩)
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(498, 28, 96, 204);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(506, 36, 36, 98);
+          ctx.fillRect(550, 36, 36, 98);
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+        return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.12 });
+      };
+      const mkFrontTex = () => {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = bodyHexStr;
+        ctx.fillRect(0, 0, 256, 256);
+        // 상단 행선지 전광판(무문자 클린 블랙)
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(36, 14, 184, 24);
+        // 전면 유리 + 와이퍼
+        ctx.fillStyle = '#0c121c';
+        ctx.fillRect(16, 44, 224, 102);
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(86, 142); ctx.lineTo(106, 96); ctx.moveTo(170, 142); ctx.lineTo(150, 96); ctx.stroke();
+        // 전면 실버 포인트 바
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(56, 184, 144, 8);
+        // 범퍼 & 주황 급행 화이트 코너 포인트
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 218, 256, 38);
+        if (isOrangeBus) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(4, 186, 32, 34);
+          ctx.fillRect(220, 186, 32, 34);
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+        return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.40, metalness: 0.14 });
+      };
+      const mkRearTex = () => {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = bodyHexStr;
+        ctx.fillRect(0, 0, 256, 256);
+        // 후면 유리
+        ctx.fillStyle = '#0c121c';
+        ctx.fillRect(28, 34, 200, 82);
+        // 가로 통풍 루버 바 + 실버 바 + 좌우 냉각 벤트
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(28, 126, 200, 18);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(24, 152, 208, 10);
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(28, 174, 34, 28);
+        ctx.fillRect(194, 174, 34, 28);
+        // 후면 범퍼
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 218, 256, 38);
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+        return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.12 });
+      };
+      const topMat = toonMat(colorHex);
+      busMats = [
+        mkSideTex(false), // +X (도로 측)
+        mkSideTex(true),  // -X (인도 측, 앞문/중문 텍스처)
+        topMat,           // +Y (루프 상단 매끈한 단일 면)
+        topMat,           // -Y
+        mkFrontTex(),     // +Z (전면)
+        mkRearTex(),      // -Z (후면)
+      ];
+      window._busBoxMatCache[cKey] = busMats;
     }
 
-    // 상단 앞으로 길게 뻗은 대형 블랙 버스 사이드미러 암
+    // 단일 큰 직육면체 박스 1개 (3D 필러 0건 / 3D 문짝 0건 / 3D 루프 포드 0건 / 3D 루버·범퍼 0건)
+    const busBodyBox = new THREE.Mesh(new THREE.BoxGeometry(sp.w, boxH, sp.l), busMats);
+    busBodyBox.position.set(0, boxCy, 0);
+    busBodyBox.castShadow = true;
+    busBodyBox.receiveShadow = true;
+    busBodyBox.userData.isBusSingleBox = true;
+    g.add(busBodyBox);
+
+    // 최소 필수 부품: 대형 블랙 버스 사이드미러 암만 유지
     addSideMirrors(g, hw, 2.26, hl - 0.14, 0x161b26, true);
   } else if (vehicleType === 'truck1t' || vehicleType === 'truck8t') {
     const cabMat = toonMat(colorHex);
@@ -5588,13 +5559,10 @@ function buildTrafficCar(colorHex, vehicleType = 'sedan') {
   const revPosX = isBus ? tlPosX : +(outerEdgeX - hazRW - cGap - tlW - cGap - revW * 0.5).toFixed(3);
   const revPosY = isBus ? 0.62 : rearY;
 
-  // 전조등 + 하향등 바닥 조사광 (버스·1톤트럭 세로형 클러스터!)
+  // 전조등 + 하향등 바닥 조사광 (텍스처 플레인)
   const hlMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-  const hlGeo = new THREE.BoxGeometry(hlW, hlH, 0.08);
-  const hlL = new THREE.Mesh(hlGeo, hlMat);
-  hlL.position.set(-hlPosX, hlPosY, frontZ);
-  hlL.userData.isVerticalLamp = isFrontVertical;
-  const hlR = hlL.clone(); hlR.position.x = hlPosX;
+  const hlL = makeFlatLampDecal(hlW, hlH, hlMat, -hlPosX, hlPosY, frontZ - 0.022, 0, isFrontVertical ? 'isVerticalLamp' : null);
+  const hlR = makeFlatLampDecal(hlW, hlH, hlMat,  hlPosX, hlPosY, frontZ - 0.022, 0, isFrontVertical ? 'isVerticalLamp' : null);
   const bL = createLowBeamMesh(2.7, 16, -hlPosX * 0.9, frontZ, 0.15); bL.visible = false;
   const bR = createLowBeamMesh(2.7, 16, hlPosX * 0.9, frontZ, 0.15); bR.visible = false;
   const tHlGlowL = addGlowSprite(g, 0xfff3c4, -hlPosX, hlPosY, frontZ + 0.10, 1.95, 0.0);
@@ -5613,47 +5581,40 @@ function buildTrafficCar(colorHex, vehicleType = 'sedan') {
   const plateRearY = (vehicleType === 'sedan') ? 0.44 : (isTruck1tLamp ? 0.55 : (isSuvLamp ? 0.84 : (isBoxyCommercial ? 0.52 : 0.48)));
   addLicensePlates(g, plateFrontZ, plateRearZ, plateFrontY, plateRearY, isComm, false);
 
-  if (vehicleType === 'suv' || vehicleType === 'sedan') { hlL.visible = false; hlR.visible = false; }
-  g.add(hlL, hlR, bL, bR);
+  if (vehicleType !== 'suv' && vehicleType !== 'sedan') g.add(hlL, hlR);
+  g.add(bL, bR);
 
   // 미등/브레이크등 + HMSL(승용차만! 상용차 제거) + 백색 후진등 — 버스 세로형!
   const tTlMat = new THREE.MeshBasicMaterial({ color: 0x5c0e18 });
-  const tlGeo = isBus ? new THREE.BoxGeometry(tlW, 0.50, 0.09) : new THREE.BoxGeometry(tlW, 0.17, 0.09);
-  const tlL = new THREE.Mesh(tlGeo, tTlMat);
-  tlL.position.set(-tlPosX, tlPosY, rearZ);
-  tlL.userData.isVerticalLamp = isBus;
-  const tlR = tlL.clone(); tlR.position.x = tlPosX;
+  const tlH = isBus ? 0.50 : 0.17;
+  const tlL = makeFlatLampDecal(tlW, tlH, tTlMat, -tlPosX, tlPosY, rearZ + 0.022, Math.PI, isBus ? 'isVerticalLamp' : null);
+  const tlR = makeFlatLampDecal(tlW, tlH, tTlMat,  tlPosX, tlPosY, rearZ + 0.022, Math.PI, isBus ? 'isVerticalLamp' : null);
   let tHmsl = null;
   if (!isBoxyCommercial) {
-    tHmsl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0x4c0a12 }));
-    tHmsl.position.set(0, sp.bodyY + sp.bodyH * 0.5 + sp.cabH - 0.08, sp.cabZ - sp.cabL * 0.34);
+    tHmsl = makeFlatLampDecal(0.46, 0.08, 0x4c0a12, 0, sp.bodyY + sp.bodyH * 0.5 + sp.cabH - 0.08, sp.cabZ - sp.cabL * 0.34, Math.PI, 'isHmslDecal');
     g.add(tHmsl);
   }
   const revMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
-  const revGeo = isBus ? new THREE.BoxGeometry(revW, 0.20, 0.09) : new THREE.BoxGeometry(revW, 0.17, 0.09);
-  const revL = new THREE.Mesh(revGeo, revMat);
-  revL.position.set(-revPosX, revPosY, rearZ);
-  const revR = revL.clone(); revR.position.x = revPosX;
-  if (vehicleType === 'suv' || vehicleType === 'sedan') { tlL.visible = false; tlR.visible = false; revL.visible = false; revR.visible = false; }
-  g.add(tlL, tlR, revL, revR);
+  const revH = isBus ? 0.20 : 0.17;
+  const revL = makeFlatLampDecal(revW, revH, revMat, -revPosX, revPosY, rearZ + 0.022, Math.PI);
+  const revR = makeFlatLampDecal(revW, revH, revMat,  revPosX, revPosY, rearZ + 0.022, Math.PI);
+  if (vehicleType !== 'suv' && vehicleType !== 'sedan') g.add(tlL, tlR, revL, revR);
 
   // 양쪽 주황색 비상등 / 독립 방향지시등 (앞·뒤 + 글로우 플레어를 램프 중심과 정확히 일치!)
   const hazMatFL = new THREE.MeshBasicMaterial({ color: 0x442a08 });
   const hazMatFR = new THREE.MeshBasicMaterial({ color: 0x442a08 });
   const hazMatRL = new THREE.MeshBasicMaterial({ color: 0x442a08 });
   const hazMatRR = new THREE.MeshBasicMaterial({ color: 0x442a08 });
-  const hazGeoF = new THREE.BoxGeometry(hazFW, hazFH, 0.08);
-  const hazGeoR = isBus ? new THREE.BoxGeometry(hazRW, 0.22, 0.09) : new THREE.BoxGeometry(hazRW, 0.17, 0.09);
-  const hazFL = new THREE.Mesh(hazGeoF, hazMatFL); hazFL.position.set(-hazFX, hazFY, frontZ);
-  const hazFR = new THREE.Mesh(hazGeoF, hazMatFR); hazFR.position.set( hazFX, hazFY, frontZ);
-  const hazRL = new THREE.Mesh(hazGeoR, hazMatRL); hazRL.position.set(-hazRX, hazRY, rearZ);
-  const hazRR = new THREE.Mesh(hazGeoR, hazMatRR); hazRR.position.set( hazRX, hazRY, rearZ);
+  const hazRH = isBus ? 0.22 : 0.17;
+  const hazFL = makeFlatLampDecal(hazFW, hazFH, hazMatFL, -hazFX, hazFY, frontZ - 0.022, 0);
+  const hazFR = makeFlatLampDecal(hazFW, hazFH, hazMatFR,  hazFX, hazFY, frontZ - 0.022, 0);
+  const hazRL = makeFlatLampDecal(hazRW, hazRH, hazMatRL, -hazRX, hazRY, rearZ + 0.022, Math.PI);
+  const hazRR = makeFlatLampDecal(hazRW, hazRH, hazMatRR,  hazRX, hazRY, rearZ + 0.022, Math.PI);
   const sigGlowFL = addGlowSprite(g, 0xff9f1a, -hazFX, hazFY, frontZ + 0.08, 0.95, 0.0);
   const sigGlowFR = addGlowSprite(g, 0xff9f1a,  hazFX, hazFY, frontZ + 0.08, 0.95, 0.0);
   const sigGlowRL = addGlowSprite(g, 0xff9f1a, -hazRX, hazRY, rearZ - 0.08, 0.95, 0.0);
   const sigGlowRR = addGlowSprite(g, 0xff9f1a,  hazRX, hazRY, rearZ - 0.08, 0.95, 0.0);
-  if (vehicleType === 'suv' || vehicleType === 'sedan') { hazFL.visible = false; hazFR.visible = false; hazRL.visible = false; hazRR.visible = false; }
-  g.add(hazFL, hazFR, hazRL, hazRR);
+  if (vehicleType !== 'suv' && vehicleType !== 'sedan') g.add(hazFL, hazFR, hazRL, hazRR);
 
   // 바퀴(승용/SUV: 투톤 5스포크, 1톤: 앞 단륜 + 뒤 소형 복륜/듀얼, 대형상용: 깡통휠) + 휠하우스 안쪽 매립 + 전륜 조향 피벗
   const isTruck1tWh = (vehicleType === 'truck1t');
@@ -5670,12 +5631,12 @@ function buildTrafficCar(colorHex, vehicleType = 'sedan') {
   const wZF = (vehicleType === 'sedan' || isSuvWh || isTruck1tWh || isBusWh || isTruck8tWh) ? sp.wZF : (sp.l * 0.31);
   const wZR = (vehicleType === 'sedan' || isSuvWh || isTruck1tWh || isBusWh || isTruck8tWh) ? sp.wZR : (-sp.l * 0.30);
   const tWheelPos = [[-wX, wRad, wZF], [wX, wRad, wZF], [-wXRear, wRadRear, wZR], [wXRear, wRadRear, wZR]];
-  const archLipCol = (isSuvWh || isBoxyCommercial) ? 0x11151d : 0x1a202c;
+  const archLipCol = 0x060608;
   if (isTruck1tWh) {
     // 1톤 트럭은 앞바퀴만 캐빈 휠아치, 뒷바퀴는 적재함 하부 개방형 복륜
     addWheelHouses(g, tWheelPos.slice(0, 2), wRad, wWidth, sp.w * 0.5, archLipCol);
   } else {
-    addWheelHouses(g, tWheelPos, wRad, wWidth, sp.w * 0.5, archLipCol);
+    addWheelHouses(g, tWheelPos, wRad, isBusWh ? wWidthRear : wWidth, sp.w * 0.5, archLipCol);
   }
   const frontWheelPivots = [];
   const wheels = [];
@@ -5944,9 +5905,14 @@ function makeRoadSurfaceTexture(stage, laneCfg, disableBrt = false) {
       const divX = -halfSpan + li * lw;
       const u = xToU(divX);
       if (laneCfg.hasDoubleYellowCenter && li === stage.forwardLanes) {
+        // 좁은 일반 노란 이중 실선 (섬식 승강장 잔재 제거)
         ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(u - 5, 0, 3.5, c.height);
-        ctx.fillRect(u + 1.5, 0, 3.5, c.height);
+        ctx.fillRect(u - 4.2, 0, 3.0, c.height);
+        ctx.fillRect(u + 1.2, 0, 3.0, c.height);
+      } else if (stage.hasCenterBrt && !disableBrt && (li === stage.forwardLanes - 1 || li === stage.forwardLanes + 1)) {
+        // 버스전용차로 청색 실선 유지 (바닥 틴트 없음)
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fillRect(u - 3, 0, 6, c.height);
       } else {
         ctx.fillStyle = '#f8fafc';
         for (let y = 0; y < c.height; y += 128) ctx.fillRect(u - 2, y + 18, 4, 72);
@@ -5975,6 +5941,30 @@ function makeRoadSurfaceTexture(stage, laneCfg, disableBrt = false) {
   tex.repeat.set(1, 1);
   tex.anisotropy = 4;
   tex.userData = { isRoadSurfaceTex: true };
+  return tex;
+}
+
+function makePlainAsphaltTexture(stage) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const roadHex = '#' + (stage.roadColor || 0x252c3b).toString(16).padStart(6, '0');
+  ctx.fillStyle = roadHex;
+  ctx.fillRect(0, 0, c.width, c.height);
+  const tex = new THREE.CanvasTexture(c);
+  if (_photoAsphaltImg && _photoAsphaltImg.complete && _photoAsphaltImg.naturalWidth > 0) {
+    ctx.drawImage(_photoAsphaltImg, 0, 0, c.width, c.height);
+    tex.needsUpdate = true;
+  } else if (_photoAsphaltImg) {
+    _photoAsphaltCallbacks.push((img) => {
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      tex.needsUpdate = true;
+    });
+  }
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.userData = { isPlainAsphaltTex: true };
   return tex;
 }
 
@@ -6096,7 +6086,8 @@ function isCityCrossGap(z, stage) {
   if (isBridgeZone(z, stage, 30) || getCityTurnAt(z, stage, 32)) return false;
   const nearest = Math.round(z / 240) * 240;
   if (nearest <= 100 || nearest >= stage.length - 120) return false;
-  return Math.abs(z - nearest) <= 13.5;
+  const crossHalfW = (stage.roadWidth || 33.4) * 0.5;
+  return Math.abs(z - nearest) <= Math.max(13.5, crossHalfW + 1.5);
 }
 
 // 도시 사거리 2방향 신호등 시스템 (30초 사이클: 본선 12s 초록 → 3s 황색 → 15s 빨강 / 교차 반대)
@@ -6132,14 +6123,20 @@ function _makeGreenArrowLampTex() {
   return tex;
 }
 const _greenArrowLampTex = _makeGreenArrowLampTex();
-const _citySigLampMats = {
-  red:        new THREE.MeshBasicMaterial({ color: 0x3a1418, toneMapped: false, side: THREE.DoubleSide }),
-  amber:      new THREE.MeshBasicMaterial({ color: 0x3d2b0c, toneMapped: false, side: THREE.DoubleSide }),
-  greenArrow: new THREE.MeshBasicMaterial({ color: 0x00ff66, map: _greenArrowLampTex || undefined, toneMapped: false, side: THREE.DoubleSide }),
-  green:      new THREE.MeshBasicMaterial({ color: 0x00ff66, toneMapped: false, side: THREE.DoubleSide }),
-  pedRed:     new THREE.MeshBasicMaterial({ color: 0xff2d2d, toneMapped: false, side: THREE.DoubleSide }),
-  pedGreen:   new THREE.MeshBasicMaterial({ color: 0x0d2616, toneMapped: false, side: THREE.DoubleSide }),
+const _citySigLampMatsMain = {
+  red:        new THREE.MeshBasicMaterial({ color: 0x3a1418, toneMapped: false }),
+  amber:      new THREE.MeshBasicMaterial({ color: 0x3d2b0c, toneMapped: false }),
+  greenArrow: new THREE.MeshBasicMaterial({ color: 0x00ff66, map: _greenArrowLampTex || undefined, toneMapped: false }),
+  green:      new THREE.MeshBasicMaterial({ color: 0x00ff66, toneMapped: false }),
 };
+const _citySigLampMatsCross = {
+  red:        new THREE.MeshBasicMaterial({ color: 0xff2d2d, toneMapped: false }),
+  amber:      new THREE.MeshBasicMaterial({ color: 0x3d2b0c, toneMapped: false }),
+  greenArrow: new THREE.MeshBasicMaterial({ color: 0x071a0e, map: _greenArrowLampTex || undefined, toneMapped: false }),
+  green:      new THREE.MeshBasicMaterial({ color: 0x071a0e, toneMapped: false }),
+};
+// 하위 호환 참조 (본선 신호등)
+const _citySigLampMats = _citySigLampMatsMain;
 let _lastSigStateKey = '';
 
 function getCitySignalState(timeSec) {
@@ -6151,38 +6148,62 @@ function getCitySignalState(timeSec) {
   return { t, main, cross, pedMainWalk };
 }
 
+const _tmpSigWorldPos = (typeof THREE !== 'undefined') ? new THREE.Vector3() : null;
 function updateCitySignalLights(stage) {
   if (!stage || (stage.theme !== 'seoul' && stage.theme !== 'busan_city')) return;
   const sig = getCitySignalState(stageTime);
   const key = sig.main + '|' + sig.cross;
-  if (key === _lastSigStateKey) return;
-  _lastSigStateKey = key;
-  _citySigLampMats.red.color.setHex(sig.main === 'RED' ? 0xff2d2d : 0x260c10);
-  _citySigLampMats.amber.color.setHex(sig.main === 'AMBER' ? 0xffcc00 : 0x261a06);
-  _citySigLampMats.greenArrow.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x071a0e);
-  _citySigLampMats.green.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x071a0e);
-  // 본선 방향과 직교하는 보행자 신호등: 본선 빨강(교차 초록)일 때 보행자 초록
-  _citySigLampMats.pedRed.color.setHex(sig.pedMainWalk ? 0x3a1418 : 0xff2d2d);
-  _citySigLampMats.pedGreen.color.setHex(sig.pedMainWalk ? 0x00ff66 : 0x0d2616);
+  const phaseChanged = (key !== _lastSigStateKey);
+  if (phaseChanged) {
+    _lastSigStateKey = key;
+    _citySigLampMatsMain.red.color.setHex(sig.main === 'RED' ? 0xff2d2d : 0x260c10);
+    _citySigLampMatsMain.amber.color.setHex(sig.main === 'AMBER' ? 0xffcc00 : 0x261a06);
+    _citySigLampMatsMain.greenArrow.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x071a0e);
+    _citySigLampMatsMain.green.color.setHex(sig.main === 'GREEN' ? 0x00ff66 : 0x071a0e);
+
+    _citySigLampMatsCross.red.color.setHex(sig.cross === 'RED' ? 0xff2d2d : 0x260c10);
+    _citySigLampMatsCross.amber.color.setHex(sig.cross === 'AMBER' ? 0xffcc00 : 0x261a06);
+    _citySigLampMatsCross.greenArrow.color.setHex(sig.cross === 'GREEN' ? 0x00ff66 : 0x071a0e);
+    _citySigLampMatsCross.green.color.setHex(sig.cross === 'GREEN' ? 0x00ff66 : 0x071a0e);
+  }
   const sigNight = stage ? isStageHeadlightsActive(stage, player ? player.z : 0) : false;
-  const sigHex = sig.main === 'RED' ? 0xff2b33 : (sig.main === 'AMBER' ? 0xffcc1a : 0x10ff7a);
-  // lampBack worldLX = -lx: RED(li=0, lx=-0.69 -> +0.69 좌측), AMBER(li=1, lx=-0.23 -> +0.23), GREEN(li=3, lx=+0.69 -> -0.69 우측)
-  const sigLX = sig.main === 'RED' ? -0.69 : (sig.main === 'AMBER' ? -0.23 : 0.69);
-  const sigOpG = sigNight ? 0.88 : 0.62;
-  const sigOpS = sigNight ? 0.72 : 0.44;
+  const sigBaseOpG = sigNight ? 0.80 : 0.46;
+  const sigBaseOpS = sigNight ? 0.64 : 0.30;
+  const hasCam = (typeof camera !== 'undefined' && camera && _tmpSigWorldPos);
+  const camX = hasCam ? camera.position.x : 0;
+  const camZ = hasCam ? camera.position.z : 0;
   for (let i = 0; i < citySignalFlares.length; i++) {
     const sf = citySignalFlares[i];
+    const pState = (sf.phase === 'cross') ? sig.cross : sig.main;
+    const sigHex = pState === 'RED' ? 0xff2b33 : (pState === 'AMBER' ? 0xffcc1a : 0x10ff7a);
+    // 단일 전면(-Z) 램프 배열: local -Z를 바라보는 운전자 기준 왼쪽부터 적(+0.69), 황(+0.23), 좌회전(-0.23), 녹(-0.69)
+    const sigLX = pState === 'RED' ? 0.69 : (pState === 'AMBER' ? 0.23 : -0.69);
+    // 카메라가 신호등 정면 반구(frontDir)에서 볼 때만 플레어 표시 (측면/후면 투과 차단)
+    let frontGain = 1.0;
+    if (hasCam && sf.glow && sf.frontDir) {
+      sf.glow.getWorldPosition(_tmpSigWorldPos);
+      const dx = camX - _tmpSigWorldPos.x;
+      const dz = camZ - _tmpSigWorldPos.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const dot = (dx * sf.frontDir.x + dz * sf.frontDir.z) / len;
+      if (dot <= 0.12) frontGain = 0.0;
+      else if (dot < 0.45) frontGain = (dot - 0.12) / 0.33;
+    }
     if (sf.glow) {
-      sf.glow.position.x = sf.headX - sigLX;
-      sf.glow.material.color.setHex(sigHex);
-      sf.glow.material.opacity = sigOpG;
-      sf.glow.visible = true;
+      if (phaseChanged) {
+        sf.glow.position.x = sf.headX + sigLX;
+        sf.glow.material.color.setHex(sigHex);
+      }
+      sf.glow.material.opacity = sigBaseOpG * frontGain;
+      sf.glow.visible = (frontGain > 0.01);
     }
     if (sf.streak) {
-      sf.streak.position.x = sf.headX - sigLX;
-      sf.streak.material.color.setHex(sigHex);
-      sf.streak.material.opacity = sigOpS;
-      sf.streak.visible = true;
+      if (phaseChanged) {
+        sf.streak.position.x = sf.headX + sigLX;
+        sf.streak.material.color.setHex(sigHex);
+      }
+      sf.streak.material.opacity = sigBaseOpS * frontGain;
+      sf.streak.visible = (frontGain > 0.01);
     }
   }
 }
@@ -6208,7 +6229,7 @@ function spawnCityCrossTraffic(stage) {
     // 교차로당 동행(+X)·서행(-X) 각 1대 (직진 전용 경량 풀)
     for (let di = 0; di < 2; di++) {
       const dirX = di === 0 ? 1 : -1;
-      const laneZ = iz + (dirX > 0 ? 3.2 : -3.2);
+      const laneZ = iz + dirX * (1.925 + ((ii + di) % 2) * 3.85);
       const vType = types[(ii + di) % types.length];
       const col = colors[(ii * 2 + di) % colors.length];
       const mesh = buildTrafficCar(col, vType);
@@ -6303,7 +6324,7 @@ function updateCityCrossTraffic(stage, dt) {
       if (aheadP > 0 && gapP < 24) {
         stopForPlayer = true;
         wantStop = true;
-        targetSpd = Math.min(targetSpd, gapP < 4.8 ? 0 : ct.cruiseSpeed * Math.max(0, (gapP - 4.8) / 19.2));
+        targetSpd = Math.min(targetSpd, gapP < 5.5 ? 0 : ct.cruiseSpeed * Math.max(0, (gapP - 5.5) / 18.5));
       }
     }
 
@@ -6376,24 +6397,37 @@ function updateCityCrossTraffic(stage, dt) {
       ct.isDisabled = false;
       ct.hazardsOn = false;
       ct.hitCooldown = 0;
+      ct.stopForAmber = false;
     }
     if (ct.mesh) {
       ct.mesh.position.set(ct.x, ct.y, ct.z);
       ct.mesh.rotation.y = ct.yaw;
+      const _ctNight = isStageHeadlightsActive(stage, ct.iz);
+      const _ctBraking = ct.isDisabled || wantStop || ct.stoppedAtRed || targetSpd < ct.vLong - 0.6;
+      if (ct.mesh.userData && ct.mesh.userData.brakeLights) {
+        const _bc = _ctBraking ? 0xff1e2d : (_ctNight ? 0xb91c28 : 0x5c0e18);
+        ct.mesh.userData.brakeLights.forEach((bl) => { if (bl && bl.material) bl.material.color.setHex(_bc); });
+      }
+      if (ct.mesh.userData && ct.mesh.userData.headlightGlows) {
+        ct.mesh.userData.headlightGlows.forEach((sp) => { if (sp && sp.material) sp.material.opacity = _ctNight ? 0.42 : 0.0; });
+      }
+      if (ct.mesh.userData && ct.mesh.userData.brakeGlows) {
+        ct.mesh.userData.brakeGlows.forEach((sp) => { if (sp && sp.material) sp.material.opacity = _ctBraking ? 0.62 : (_ctNight ? 0.36 : 0.0); });
+      }
     }
   }
 }
 
-function buildCity4LampSignalGantry(cx, cy, z, halfW) {
-  // 참고 이미지(image_21b121.jpg) 스타일: 사거리 4개 꼭짓점 각 1기 (밝은 회색 강재 폴 + 페데스탈 + 7.4m 직선 암 + 블랙 4등식 헤드 2개 + 하단 보조 표지판 암 + 보행자 신호등 폴)
+function buildCity4LampSignalGantry(cx, cy, z, halfW, crossHalfW) {
+  // 사거리 4개 꼭짓점 각 1기: 중복 없는 4방향(0°, -90°, 180°, +90°) 정렬 + 본선/수직 위상 분리 + 보행자 신호등 0건
   const gg = new THREE.Group();
   gg.position.set(cx, cy, z);
   gg.userData.isCity4CornerSignals = true;
+  const cHW = Number.isFinite(crossHalfW) ? crossHalfW : halfW;
   const poleMat = toonMat(0x94a3b8);
   const baseMat = toonMat(0x64748b);
   const housingMat = toonMat(0x0f172a);
   const signPanelMat = toonMat(0x3b82f6);
-  const pedBoxMat = toonMat(0x111827);
   const baseGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.55, 8);
   const poleGeo = new THREE.CylinderGeometry(0.16, 0.21, 7.2, 8);
   const armLen = 7.4;
@@ -6402,24 +6436,30 @@ function buildCity4LampSignalGantry(cx, cy, z, halfW) {
   const subArmGeo = new THREE.CylinderGeometry(0.055, 0.065, subArmLen, 6);
   const boxGeo = new THREE.BoxGeometry(2.05, 0.56, 0.34);
   const lampGeo = new THREE.CircleGeometry(0.21, 14);
-  const pedPoleGeo = new THREE.CylinderGeometry(0.085, 0.105, 3.8, 6);
-  const pedHeadGeo = new THREE.BoxGeometry(0.38, 0.82, 0.28);
-  const lampMats = [_citySigLampMats.red, _citySigLampMats.amber, _citySigLampMats.greenArrow, _citySigLampMats.green];
-  const pedRedMat = _citySigLampMats.pedRed;
-  const pedGreenMat = _citySigLampMats.pedGreen;
+  const lampMatsMain = [_citySigLampMatsMain.red, _citySigLampMatsMain.amber, _citySigLampMatsMain.greenArrow, _citySigLampMatsMain.green];
+  const lampMatsCross = [_citySigLampMatsCross.red, _citySigLampMatsCross.amber, _citySigLampMatsCross.greenArrow, _citySigLampMatsCross.green];
 
-  // 4개 모서리: (-1,-1), (+1,-1), (-1,+1), (+1,+1)
+  // 4개 모서리: 로컬 전면(-Z) + 로컬 암(+X) 기준 rotation.y = 0 / -90° / 180° / +90° (중복 없음)
+  // 각 신호등의 암이 자기 진입 차로 위로 뻗으며 정면(-Z 로컬)이 해당 접근 차량을 마주 봄
   const corners = [
-    { sx: -1, sz: -1, pedOffZ: 1.15 },
-    { sx:  1, sz: -1, pedOffZ: 1.15 },
-    { sx: -1, sz:  1, pedOffZ: -1.15 },
-    { sx:  1, sz:  1, pedOffZ: -1.15 },
+    { id: 1, sx: -1, sz:  1, rotY:  0,             phase: 'main',  label: '0° (본선 정방향 -Z 마주봄)' },
+    { id: 2, sx:  1, sz: -1, rotY:  Math.PI,       phase: 'main',  label: '180° (본선 역방향 +Z 마주봄)' },
+    { id: 3, sx: -1, sz: -1, rotY: -Math.PI * 0.5, phase: 'cross', label: '90° CW (-90°, 교차로 +X 마주봄)' },
+    { id: 4, sx:  1, sz:  1, rotY:  Math.PI * 0.5, phase: 'cross', label: '270° CW (+90°, 교차로 -X 마주봄)' },
   ];
 
-  corners.forEach((cn, ci) => {
+  corners.forEach((cn) => {
     const cg = new THREE.Group();
-    cg.position.set(cn.sx * (halfW + 1.35), 0, cn.sz * 9.0);
+    cg.position.set(cn.sx * (halfW + 1.35), 0, cn.sz * (cHW + 1.35));
+    cg.rotation.y = cn.rotY;
     cg.userData.isCornerSignalPole = true;
+    cg.userData.signalId = cn.id;
+    cg.userData.signalPhase = cn.phase;
+    cg.userData.signalRotDeg = Math.round(((cn.rotY * 180 / Math.PI) % 360 + 360) % 360);
+    cg.userData.signalFaceLabel = cn.label;
+
+    const frontDir = { x: -Math.sin(cn.rotY), z: -Math.cos(cn.rotY) };
+    const lampMats = (cn.phase === 'cross') ? lampMatsCross : lampMatsMain;
 
     // 기둥 + 콘크리트 받침
     const base = new THREE.Mesh(baseGeo, baseMat);
@@ -6428,18 +6468,16 @@ function buildCity4LampSignalGantry(cx, cy, z, halfW) {
     pole.position.set(0, 3.6, 0);
     cg.add(base, pole);
 
-    // 모서리에서 자기 측 차로 안쪽으로만 뻗는 직선 캔틸레버 암
-    const armDirX = -cn.sx;
+    // 모서리에서 자기 진입 차로 안쪽(+X 로컬)으로 뻗는 직선 캔틸레버 암
     const arm = new THREE.Mesh(armGeo, poleMat);
     arm.rotation.z = Math.PI / 2;
-    arm.position.set(armDirX * (armLen * 0.5), 6.95, 0);
+    arm.position.set(armLen * 0.5, 6.95, 0);
     cg.add(arm);
 
-    // 블랙 4등식 수평 신호등 헤드 2개 (선단 + 중간)
-    const faceZ = cn.sz < 0 ? -0.18 : 0.18;
-    const faceDir = cn.sz < 0 ? -1 : 1;
+    // 블랙 4등식 수평 신호등 헤드 2개 (선단 + 중간), 단일 전면(-Z 로컬) 배치
+    const faceZ = -0.18;
     [armLen * 0.86, armLen * 0.48].forEach((hx) => {
-      const headX = armDirX * hx;
+      const headX = hx;
       const box = new THREE.Mesh(boxGeo, housingMat);
       box.position.set(headX, 6.55, faceZ);
       cg.add(box);
@@ -6449,41 +6487,23 @@ function buildCity4LampSignalGantry(cx, cy, z, halfW) {
       sfGlow.renderOrder = 18;
       sfStreak.material.depthTest = false;
       sfStreak.renderOrder = 19;
-      citySignalFlares.push({ glow: sfGlow, streak: sfStreak, headX });
-      [-0.69, -0.23, 0.23, 0.69].forEach((lx, li) => {
-        // 정방향(+Z) 및 역방향 양면에서 모두 4등 신호가 선명히 보이도록 전/후면 모두 부착
-        const worldLX = -lx;
-        const lampBack = new THREE.Mesh(lampGeo, lampMats[li]);
-        lampBack.position.set(headX + worldLX, 6.55, faceZ - 0.20);
-        lampBack.rotation.y = Math.PI;
+      citySignalFlares.push({ glow: sfGlow, streak: sfStreak, headX, phase: cn.phase, rotY: cn.rotY, frontDir, signalId: cn.id });
+      // 로컬 -Z를 바라보는 운전자 기준 왼쪽→오른쪽: [적(+0.69), 황(+0.23), 좌회전←(-0.23), 녹(-0.69)]
+      [0.69, 0.23, -0.23, -0.69].forEach((lx, li) => {
         const lampFront = new THREE.Mesh(lampGeo, lampMats[li]);
-        lampFront.position.set(headX + lx, 6.55, faceZ + 0.20);
-        cg.add(lampBack, lampFront);
+        lampFront.position.set(headX + lx, 6.55, faceZ - 0.19);
+        lampFront.rotation.y = Math.PI;
+        cg.add(lampFront);
       });
     });
 
-    // 하단 슬림 보조 표지판 암 + 도로명/안내 패널
+    // 하단 슬림 보조 표지판 암 + 도로명/안내 패널 (보행자 신호등 완전 삭제)
     const subArm = new THREE.Mesh(subArmGeo, poleMat);
     subArm.rotation.z = Math.PI / 2;
-    subArm.position.set(armDirX * (subArmLen * 0.5), 5.65, 0);
+    subArm.position.set(subArmLen * 0.5, 5.65, 0);
     const signPanel = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.42, 0.08), signPanelMat);
-    signPanel.position.set(armDirX * (subArmLen * 0.78), 5.65, faceZ * 0.5);
+    signPanel.position.set(subArmLen * 0.78, 5.65, faceZ * 0.5);
     cg.add(subArm, signPanel);
-
-    // 모서리 옆 보행자 신호등 슬림 폴대
-    const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.36, 6), baseMat);
-    pedBase.position.set(cn.sx * 0.32, 0.18, cn.pedOffZ);
-    const pedPole = new THREE.Mesh(pedPoleGeo, poleMat);
-    pedPole.position.set(cn.sx * 0.32, 1.9, cn.pedOffZ);
-    const pedHead = new THREE.Mesh(pedHeadGeo, pedBoxMat);
-    pedHead.position.set(cn.sx * 0.32, 2.85, cn.pedOffZ);
-    const pedDotTop = new THREE.Mesh(new THREE.CircleGeometry(0.10, 8), pedRedMat);
-    pedDotTop.position.set(cn.sx * 0.32 - cn.sx * 0.20, 3.04, cn.pedOffZ);
-    pedDotTop.rotation.y = cn.sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-    const pedDotBot = new THREE.Mesh(new THREE.CircleGeometry(0.10, 8), pedGreenMat);
-    pedDotBot.position.set(cn.sx * 0.32 - cn.sx * 0.20, 2.66, cn.pedOffZ);
-    pedDotBot.rotation.y = cn.sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-    cg.add(pedBase, pedPole, pedHead, pedDotTop, pedDotBot);
 
     gg.add(cg);
   });
@@ -6627,7 +6647,7 @@ function updateWorldChunkVisibility(playerZ, stage) {
   }
   for (let i = 0; i < mountainFlashFlares.length; i++) {
     const mf = mountainFlashFlares[i];
-    if (mf.glow) { mf.glow.visible = amberOn; mf.glow.material.opacity = amberOn ? 0.80 : 0.0; }
+    if (mf.glow) { mf.glow.visible = amberOn; mf.glow.material.opacity = amberOn ? 0.78 : 0.0; }
     if (mf.streak) { mf.streak.visible = amberOn; mf.streak.material.opacity = amberOn ? 0.60 : 0.0; }
   }
 }
@@ -6647,7 +6667,7 @@ function spawnStageRoadblocks(stage) {
   const gapWidth = 2.85; // #6: 차 1대 간신히 통과하는 좁은 개방 폭(~2.85m)
   const halfSpan = stage.roadWidth * 0.5 - 1.5;
   const coneGeo = new THREE.ConeGeometry(0.28, 0.72, 8);
-  const coneMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, metalness: 0.05 });
 
   for (let r = 0; r < count; r++) {
     const frac = count > 1 ? (r / (count - 1)) : 0.5;
@@ -6802,6 +6822,7 @@ function buildStageWorld(stage) {
   };
 
   const _gndMesh = mkRibbon(groundVerts, groundIndices, stage.groundColor);
+  if (_gndMesh && _gndMesh.material) { _gndMesh.material.polygonOffset = true; _gndMesh.material.polygonOffsetFactor = 2; _gndMesh.material.polygonOffsetUnits = 2; _gndMesh.receiveShadow = true; }
   _gndMesh.receiveShadow = true;
   worldGroup.add(_gndMesh);
   const _shMesh = mkRibbon(shVerts, shIndices, stage.shoulderColor);
@@ -6838,6 +6859,7 @@ function buildStageWorld(stage) {
       })
     : toonMat(stage.roadColor);
   const roadRibbonMesh = new THREE.Mesh(roadGeoTex, roadMatTex);
+  roadRibbonMesh.receiveShadow = true; roadRibbonMesh.castShadow = false;
   roadRibbonMesh.receiveShadow = true;
   roadRibbonMesh.userData.isTexturedRoad = true;
   worldGroup.add(roadRibbonMesh);
@@ -6892,8 +6914,8 @@ function buildStageWorld(stage) {
         sw.rotation.y = slope;
         chunk.add(sw);
       });
-    } else {
-      // 고속도로·산길 가드레일 (주머니차로 구간은 우측 직선 가드레일 생략 후 외곽 곡선에 맞춰 배치)
+    } else if (!isCityStage) {
+      // 고속도로·산길 가드레일 (도심 사거리 구간에는 가드레일/화이트 바리케이드 생성 금지)
       const pocketExtraAtZ = getPocketLaneExtraWidth(z, stage);
       const nearPocketGate = stage.hideoutZone && stage.pocketBayExtraWidth && Math.abs(z - stage.hideoutZ) < ((stage.pocketBayHalfLen || 24) + (stage.pocketTaperLen || 24) + 10);
       [-halfW - 0.55, halfW + 0.55].forEach((ox) => {
@@ -6944,8 +6966,8 @@ function buildStageWorld(stage) {
         const glow = new THREE.Mesh(lampGlowGeo, glowMat);
         glow.position.set(cx + side * (halfW - 2.6), cy + 0.05, z);
         glow.visible = isStageHeadlightsActive(stage, z);
-        const bulbFlare = addGlowSprite(chunk, 0xffd592, cx + side * bulbOff, cy + 6.95, z, 5.2, isStageHeadlightsActive(stage, z) ? 0.54 : 0.0);
-        const bulbStreak = addFlareStreak(chunk, 0xffd89b, cx + side * bulbOff, cy + 6.95, z, 11.4, 1.55, isStageHeadlightsActive(stage, z) ? 0.40 : 0.0);
+        const bulbFlare = addGlowSprite(chunk, 0xffd592, cx + side * bulbOff, cy + 6.95, z, 4.6, isStageHeadlightsActive(stage, z) ? 0.50 : 0.0);
+        const bulbStreak = addFlareStreak(chunk, 0xffd89b, cx + side * bulbOff, cy + 6.95, z, 9.8, 1.40, isStageHeadlightsActive(stage, z) ? 0.36 : 0.0);
         bulbFlare.visible = isStageHeadlightsActive(stage, z);
         bulbStreak.visible = isStageHeadlightsActive(stage, z);
         chunk.add(pole, arm, bulb, glow);
@@ -6999,67 +7021,87 @@ function buildStageWorld(stage) {
         // #7 도시 사거리 교차 구간(240m 간격): 건물 비우고 바깥쪽 반투명 화살표 바리케이드 배치
         const isIntersectionZone = (z > 100 && (z % 240 === 0));
         if (isIntersectionZone) {
-          // 횡단 도로 좌/우 아스팔트 + 중앙 두줄 노란선 + 반투명 화살표 바리케이드
+          // 횡단 도로 폭 = 본선 도로 전체 폭(stage.roadWidth)과 동일하게 확장 (화살표 바리케이드 0건 삭제)
           const crossLen = 68;
-          const crossW = 16.0;
+          const crossW = stage.roadWidth || 33.4;
+          const crossHalfW = crossW * 0.5;
+          if (!scChunk.userData._plainAsphaltMat) {
+            const pTex = (typeof document !== 'undefined') ? makePlainAsphaltTexture(stage) : null;
+            scChunk.userData._plainAsphaltMat = pTex
+              ? new THREE.MeshStandardMaterial({
+                  map: pTex,
+                  normalMap: _roadNm || undefined,
+                  normalScale: (typeof THREE.Vector2 !== 'undefined') ? new THREE.Vector2(_roadNmScale, _roadNmScale) : undefined,
+                  color: _roadTintHex,
+                  roughness: _roadRough,
+                  metalness: _roadMetal,
+                  envMapIntensity: _roadEnvInt,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -1,
+                  polygonOffsetUnits: -1,
+                })
+              : toonMat(stage.roadColor);
+          }
           const cRoad = new THREE.Mesh(
             new THREE.BoxGeometry(crossLen, 0.06, crossW),
-            toonMat(stage.roadColor)
+            scChunk.userData._plainAsphaltMat
           );
-          cRoad.position.set(cx + side * (halfW + crossLen * 0.5 + 0.2), cy + 0.02, z);
+          cRoad.position.set(cx + side * (halfW + crossLen * 0.5), cy + 0.004, z);
+          cRoad.receiveShadow = true;
           cRoad.userData.isCrossRoad = true;
+          cRoad.userData.crossW = crossW;
           scChunk.add(cRoad);
 
-          // 횡단 도로 중앙 노란 두줄 선
+          // 횡단 도로 중앙 좁은 노란 두줄 선 (교차로 바깥 구간에만 표시)
           const yelMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
-          [-0.22, 0.22].forEach((oz) => {
-            const cl = new THREE.Mesh(new THREE.BoxGeometry(crossLen - 2, 0.02, 0.16), yelMat);
-            cl.position.set(cx + side * (halfW + crossLen * 0.5), cy + 0.062, z + oz);
+          [-0.18, 0.18].forEach((oz) => {
+            const cl = new THREE.Mesh(new THREE.BoxGeometry(crossLen - 2, 0.02, 0.14), yelMat);
+            cl.position.set(cx + side * (halfW + crossLen * 0.5 + 1.0), cy + 0.072, z + oz);
             scChunk.add(cl);
           });
-          // 횡단 도로 외곽 흰색 연석선
+          // 횡단 도로 외곽 흰색 실선 (교차로 바깥 구간에만 표시)
           const wEdgeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-          [-crossW * 0.5 + 0.2, crossW * 0.5 - 0.2].forEach((oz) => {
+          [-crossHalfW + 0.25, crossHalfW - 0.25].forEach((oz) => {
             const el = new THREE.Mesh(new THREE.BoxGeometry(crossLen - 1, 0.02, 0.16), wEdgeMat);
-            el.position.set(cx + side * (halfW + crossLen * 0.5), cy + 0.062, z + oz);
+            el.position.set(cx + side * (halfW + crossLen * 0.5 + 0.5), cy + 0.072, z + oz);
             scChunk.add(el);
           });
 
-          // 횡단 도로 진입 차단 반투명 화살표 바리케이드 (횡단도로 좌/우 안쪽 유도)
-          const bMat = ARROW_BARRICADE_TEX
-            ? new THREE.MeshBasicMaterial({ map: ARROW_BARRICADE_TEX, transparent: true, side: THREE.DoubleSide })
-            : new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
-          const arrowWall = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 2.4), bMat);
-          arrowWall.position.set(cx + side * (halfW + 58.0), cy + 1.25, z);
-          arrowWall.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-          arrowWall.userData.isIntersectionBarricade = true;
-          scChunk.add(arrowWall);
-
-          // 4방향 횡단보도 + 정지선 + 교차로 4개 꼭짓점 신호등 4기 (side === 1에서 1회 생성)
+          // 교차로 내부 차선 지우기 + 횡단보도/정지선 + 4방향 90° 신호등 4기 (side === 1에서 1회 생성)
           if (side === 1) {
-            // 본선 도로와 완전히 동일한 아스팔트 노면 유지 + 깔끔한 흰색 횡단보도/정지선만 표시 (이질적 사거리 패치 제거)
+            // 본선 도로와 동일한 무표지 PBR 아스팔트 패치로 교차로 내부 모든 차선(흰 점선/파란 실선/노란 중앙선) 덮기
+            const interPatch = new THREE.Mesh(
+              new THREE.PlaneGeometry(stage.roadWidth + 0.12, crossW + 0.12).rotateX(-Math.PI / 2),
+              scChunk.userData._plainAsphaltMat
+            );
+            interPatch.position.set(cx, cy + 0.036, z);
+            interPatch.receiveShadow = true;
+            interPatch.userData.isIntersectionClearPatch = true;
+            interPatch.userData.crossW = crossW;
+            scChunk.add(interPatch);
+
             const stripeCol = (stage.id === 0 || stage.id === 5) ? 0xdbe4f0 : 0xf8fafc;
             const cwMat = new THREE.MeshBasicMaterial({ color: stripeCol });
             const cwLen = 3.2;
             const cwBarW = 0.58;
             const cwGap = 0.62;
             const cwStep = cwBarW + cwGap;
-            const cwOffsetZ = crossW * 0.5 + 1.9;
+            const cwOffsetZ = crossHalfW + 1.9;
             [-1, 1].forEach((dz) => {
               const cz = z + dz * cwOffsetZ;
               for (let wx = -halfW + 1.1; wx <= halfW - 1.1; wx += cwStep) {
                 const bar = new THREE.Mesh(new THREE.PlaneGeometry(cwBarW, cwLen).rotateX(-Math.PI / 2), cwMat);
-                bar.position.set(cx + wx, cy + 0.048, cz);
+                bar.position.set(cx + wx, cy + 0.068, cz);
                 bar.userData.isCrosswalkStripe = true;
                 scChunk.add(bar);
               }
               const stopBar = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 1.96, 0.42).rotateX(-Math.PI / 2), cwMat);
-              stopBar.position.set(cx, cy + 0.048, z + dz * (cwOffsetZ + cwLen * 0.5 + 1.15));
+              stopBar.position.set(cx, cy + 0.068, z + dz * (cwOffsetZ + cwLen * 0.5 + 1.15));
               stopBar.userData.isStopLine = true;
               scChunk.add(stopBar);
             });
             if (!cityIntersectionZs.includes(z)) cityIntersectionZs.push(z);
-            scChunk.add(buildCity4LampSignalGantry(cx, cy, z, halfW));
+            scChunk.add(buildCity4LampSignalGantry(cx, cy, z, halfW, crossHalfW));
           }
           return;
         }
@@ -7814,7 +7856,7 @@ function buildCityTurnsAndBridges(stage, halfW) {
         '}',
     });
   } else {
-    waterMat = new THREE.MeshBasicMaterial({ color: isGwangan ? 0x0e4f78 : 0x1d4e6f, transparent: true, opacity: 0.90 });
+    waterMat = new THREE.MeshStandardMaterial({ color: isGwangan ? 0x162e45 : 0x1b3a54, roughness: 0.14, metalness: 0.65, envMapIntensity: 1.35, transparent: true, opacity: 0.92 });
   }
   const waterPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(isGwangan ? 620 : 520, bLen + 110).rotateX(-Math.PI / 2),
@@ -8362,6 +8404,7 @@ function spawnParticles(pos, color, count, speed = 8) {
 }
 
 function initStage(idx) {
+  if (typeof stopStageClearAutoTimer === 'function') stopStageClearAutoTimer();
   stopStageClearAutoTimer();
   currentStageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
   const stage = STAGES[currentStageIdx];
@@ -8728,6 +8771,8 @@ function initPoliceTakedown(p, pushSide) {
   p.isBraking = true;
   p.boxInRole = null;
   p.boxInBraking = false;
+  p.lowSpeedMode = 'NONE';
+  p.lowSpeedSwitchCd = 0;
   p.steerAngle = p.takedownSteerDir * (Math.PI / 4);
   p.vLat = p.takedownSide * Math.max(6.2, Math.abs(p.vLong || 0) * 0.24);
 }
@@ -8855,7 +8900,8 @@ function updatePoliceAI(dt, stage) {
     }
   }
 
-  for (const p of policeCars) {
+  for (let pIdx = 0; pIdx < policeCars.length; pIdx++) {
+    const p = policeCars[pIdx];
     if (p.ramCooldown > 0) p.ramCooldown -= dt;
     if (p.trafficHitCooldown > 0) p.trafficHitCooldown -= dt;
 
@@ -8949,6 +8995,8 @@ function updatePoliceAI(dt, stage) {
         p.isBraking = false;
         p.boxInRole = null;
         p.boxInBraking = false;
+        p.lowSpeedMode = 'NONE';
+        p.lowSpeedSwitchCd = 0;
         p.spinVel = 0;
         p.mesh.position.set(p.x, getRoadY(p.z, stage), p.z);
         p.mesh.rotation.y = p.yaw;
@@ -8980,7 +9028,12 @@ function updatePoliceAI(dt, stage) {
     // 후방 145m+ 완전히 이탈한 비파손 경찰차는 전방 도로(65~150m)로 자연 합류 재배치
     const allowRejoin = (stage3FadeFactor >= 0.99) && (!isStage7Escape || stage7LateProg <= 0.12);
     if (allowRejoin && player.z - p.z > POLICE_AI_CONFIG.rejoinBehindDistM && p.z < stage.length - 160 && stage.objectiveType !== 'STEALTH_HIDEOUT') {
-      const rejoinZ = Math.min(stage.length - 90, player.z + POLICE_AI_CONFIG.forwardSpawnMinM + Math.random() * (POLICE_AI_CONFIG.forwardSpawnMaxM - POLICE_AI_CONFIG.forwardSpawnMinM));
+      let rejoinZ = Math.min(stage.length - 90, player.z + POLICE_AI_CONFIG.forwardSpawnMinM + Math.random() * (POLICE_AI_CONFIG.forwardSpawnMaxM - POLICE_AI_CONFIG.forwardSpawnMinM));
+      for (let rTry = 0; rTry < 6; rTry++) {
+        const hitRb = roadblockCars.some((rb) => Math.abs(rb.z - rejoinZ) < 25);
+        if (!hitRb) break;
+        rejoinZ = Math.min(stage.length - 90, rejoinZ + 30);
+      }
       p.z = rejoinZ;
       p.x = getRoadCenterX(rejoinZ, stage) + p.formationOffset;
       const rejoinSpd = Math.max(14.0, Math.min(PHYSICS_CONFIG.maxSpeed, Math.max(0, player.vLong !== undefined ? player.vLong : player.speed)));
@@ -8988,10 +9041,22 @@ function updatePoliceAI(dt, stage) {
       p.vLong = rejoinSpd;
       p.vLat = 0;
       p.yaw = Math.atan(getRoadSlopeX(rejoinZ, stage));
+      p.yawRate = 0;
+      p.steerAngle = 0;
+      p.rollAngle = 0;
+      p.boxInRole = null;
+      p.boxInBraking = false;
+      p.lowSpeedMode = 'NONE';
+      p.lowSpeedSwitchCd = 0;
+      p.isReversing = false;
+      p.isBraking = false;
+      p.hazardsOn = false;
       p.state = PoliceState.BLOCK_BRAKE;
       p.stateTimer = 4.5;
-      p.mesh.position.set(p.x, getRoadY(p.z, stage), p.z);
-      p.mesh.rotation.y = p.yaw;
+      if (p.mesh) {
+        p.mesh.position.set(p.x, getRoadY(p.z, stage), p.z);
+        p.mesh.rotation.y = p.yaw;
+      }
     }
 
     activeCount++;
@@ -9001,7 +9066,7 @@ function updatePoliceAI(dt, stage) {
 
     // 1) #5 적극적 OVERTAKE + 근접 10~20m 압박 + 후방 추돌 회피 유지
     const rearTooClose = dz > 0 && dz < 22 && Math.abs(dx) < 2.9;
-    const isAggressor = !!p.isUndercover || (policeCars.indexOf(p) < 3);
+    const isAggressor = !!p.isUndercover || (pIdx < 3);
     if (p.state === PoliceState.CHASE && (!stage.patrolOnly || stage1ChaseTriggered)) {
       if ((isAggressor && dz > -12 && dz < 65) || (dz > -4 && dz < 44 && Math.abs(dx) < 9.5)) {
         p.state = PoliceState.OVERTAKE;
@@ -9129,7 +9194,7 @@ function updatePoliceAI(dt, stage) {
       }
     }
 
-    const clampedTargetX = THREE.MathUtils.clamp(rawTargetX, roadCX - maxLat, roadCX + maxLat);
+    const clampedTargetX = THREE.MathUtils.clamp(rawTargetX, pMinXBound, pMaxXBound);
     // PD 조향 제어: 절반 이하 조향각과 둔화된 핸들 속도에서도 진동 없이 커브 추종
     const lookDist = Math.max(24, p.speed * 0.52);
     const lookZ = p.z + lookDist;
@@ -9138,29 +9203,104 @@ function updatePoliceAI(dt, stage) {
     const headingErr = desiredHeading - p.yaw;
     const desiredSteer = THREE.MathUtils.clamp(headingErr * 6.5 - p.yawRate * 1.15, -1, 1);
 
-    // #5 플레이어 저속/정차(< 8 m/s) 시 경찰차가 지나쳐 멀어지지 않고 급제동 → 후진(R, 흰색 후진등 ON)으로 역접근·포위
+    // #5 플레이어 저속/정차(< 8 m/s) 시 상대 위치(dz)·장애물·히스테리시스 기반 후진 ↔ 전진 전환 접근
     const playerSlowOrStopped = policeActive && (player.vLong || 0) < 8.0 && !countryExitTriggered && stage.objectiveType !== 'STEALTH_HIDEOUT';
     let wantReverse = false;
     let policeBrakeCmd = 0;
     let policeThrottleCmd = 0;
     let effPoliceBrake = shouldBrake || policeAvoidBrake;
+    let _finalSteer = desiredSteer;
     p.boxInBraking = false;
+    if (p.lowSpeedSwitchCd > 0) p.lowSpeedSwitchCd = Math.max(0, p.lowSpeedSwitchCd - dt);
 
     if (playerSlowOrStopped) {
-      const slotIdx = policeCars.indexOf(p);
-      const surroundDz = (slotIdx === 0) ? 7.0 : ((slotIdx === 1) ? 0.0 : -7.0); // player.z 기준 오프셋
-      const errZ = (player.z + surroundDz) - p.z; // 음수면 플레이어보다 앞에 지나쳐 있음 -> 후진!
-      if (errZ < -1.5) {
+      const slotIdx = pIdx;
+      const surroundDz = (slotIdx === 0) ? 6.5 : ((slotIdx === 1) ? 0.0 : -6.5); // player.z 기준 오프셋
+      const relBehindPlayer = player.z - p.z; // 양수면 경찰차가 플레이어 뒤쪽
+      const errZ = (player.z + surroundDz) - p.z; // 음수면 목표보다 앞쪽(후진 필요), 양수면 목표보다 뒤쪽(전진 필요)
+      const hardBehindPlayer = relBehindPlayer > 4.0;
+      const farAheadLimit = (-relBehindPlayer) > 42.0;
+
+      // QA-1: 후진 경로 장애물 검사 (뒷차 / 로드블록 / 다른 경찰차)
+      let rearBlocked = false;
+      if (relBehindPlayer < 0) {
+        if (Array.isArray(trafficCars)) {
+          for (let _ti = 0; _ti < trafficCars.length; _ti++) {
+            const _t = trafficCars[_ti];
+            if (!_t || _t.isDecorative) continue;
+            const _rdz = p.z - _t.z;
+            if (_rdz > 0.5 && _rdz < 10.5 && Math.abs(_t.x - p.x) < 2.6) { rearBlocked = true; break; }
+          }
+        }
+        if (!rearBlocked && Array.isArray(roadblockCars)) {
+          for (let _ri = 0; _ri < roadblockCars.length; _ri++) {
+            const _rb = roadblockCars[_ri];
+            if (!_rb) continue;
+            const _rdz = p.z - _rb.z;
+            if (_rdz > 0.5 && _rdz < 11.0 && Math.abs(_rb.x - p.x) < 2.8) { rearBlocked = true; break; }
+          }
+        }
+        if (!rearBlocked) {
+          for (let _oi = 0; _oi < policeCars.length; _oi++) {
+            if (_oi === pIdx) continue;
+            const _op = policeCars[_oi];
+            if (!_op) continue;
+            const _rdz = p.z - _op.z;
+            if (_rdz > 0.5 && _rdz < 8.5 && Math.abs(_op.x - p.x) < 2.5) { rearBlocked = true; break; }
+          }
+        }
+      }
+
+      // QA-2 & QA-3: 히스테리시스(데드밴드 enter ±4.0m / exit ±1.8m) + 최소 전환 쿨다운(0.35s)으로 채터링 방지
+      const prevMode = p.lowSpeedMode || 'HOLD';
+      let nextMode = prevMode;
+      const canSwitch = (p.lowSpeedSwitchCd || 0) <= 0;
+
+      if (hardBehindPlayer) {
+        // 플레이어 뒤쪽이면 무조건 전진 접근 (후진 금지)
+        nextMode = 'FORWARD';
+      } else if (prevMode === 'REVERSE') {
+        if (errZ >= -1.8 || rearBlocked || farAheadLimit) {
+          nextMode = rearBlocked ? 'HOLD' : (errZ > 4.0 ? 'FORWARD' : 'HOLD');
+        }
+      } else if (prevMode === 'FORWARD') {
+        if (errZ <= 1.8) {
+          nextMode = 'HOLD';
+        }
+      } else {
+        if (canSwitch) {
+          if (errZ < -4.0 && !rearBlocked && !farAheadLimit) {
+            nextMode = 'REVERSE';
+          } else if (errZ > 4.0 || (farAheadLimit && !rearBlocked)) {
+            nextMode = 'FORWARD';
+          } else {
+            nextMode = 'HOLD';
+          }
+        } else {
+          nextMode = 'HOLD';
+        }
+      }
+
+      if (nextMode !== prevMode) {
+        p.lowSpeedMode = nextMode;
+        p.lowSpeedSwitchCd = 0.35;
+      } else {
+        p.lowSpeedMode = nextMode;
+      }
+
+      if (nextMode === 'REVERSE') {
         wantReverse = true;
         effPoliceBrake = true;
         policeThrottleCmd = 0;
-        policeBrakeCmd = 0.92;
-        p.isBraking = p.vLong > 0.3;
+        policeBrakeCmd = (p.vLong > 0.4) ? 0.90 : 0.80;
+        p.isBraking = p.vLong > 0.4;
         p.isReversing = true;
-      } else if (errZ > 2.0) {
+        // QA-4: 후진 중 조향 피시테일 억제
+        if ((p.vLong || 0) < -0.5) _finalSteer *= 0.35;
+      } else if (nextMode === 'FORWARD') {
         wantReverse = false;
         effPoliceBrake = false;
-        policeThrottleCmd = 0.45;
+        policeThrottleCmd = THREE.MathUtils.clamp(0.35 + Math.abs(errZ) * 0.025, 0.35, 0.78);
         policeBrakeCmd = 0;
         p.isBraking = false;
         p.isReversing = false;
@@ -9168,10 +9308,19 @@ function updatePoliceAI(dt, stage) {
         wantReverse = false;
         effPoliceBrake = true;
         policeThrottleCmd = 0;
-        policeBrakeCmd = 0.85;
+        policeBrakeCmd = 0.82;
         p.isBraking = true;
         p.isReversing = false;
       }
+    } else if (p.lowSpeedMode && p.lowSpeedMode !== 'NONE') {
+      // QA-5: 플레이어가 8.0 m/s 이상 재가속 시 즉시 일반 전진 추격(CHASE) 복귀
+      p.lowSpeedMode = 'NONE';
+      p.lowSpeedSwitchCd = 0;
+      p.isReversing = false;
+      if (p.state !== PoliceState.CRASHED) p.state = PoliceState.CHASE;
+      if (policeAvoidBrake) p.isBraking = true;
+      policeThrottleCmd = effPoliceBrake ? 0 : 1;
+      policeBrakeCmd = effPoliceBrake ? (blockBrakeActive ? 0.5 : 0.78) : 0;
     } else if (policeBoxInActive && p.boxInRole) {
       p.isReversing = false;
       const boxRoleZ = (p.boxInRole === 'BOX_FRONT') ? 10.5 : 1.0;
@@ -9179,7 +9328,15 @@ function updatePoliceAI(dt, stage) {
       const bTargetZ = player.z + boxRoleZ;
       const bTargetX = player.x + boxRoleX;
       const nearReady = Math.abs(p.z - bTargetZ) < 16 && Math.abs(p.x - bTargetX) < 5.5;
-      const boxTeamReady = policeCars.filter((pc) => pc.boxInRole && Math.abs(pc.z - player.z) < 20 && Math.abs(pc.x - player.x) < 6.0).length >= 2;
+      let _boxReadyCnt = 0;
+      for (let _bi = 0; _bi < policeCars.length; _bi++) {
+        const _pc = policeCars[_bi];
+        if (_pc.state !== PoliceState.CRASHED && _pc.boxInRole && Math.abs(_pc.z - player.z) < 20 && Math.abs(_pc.x - player.x) < 6.0) {
+          _boxReadyCnt++;
+          if (_boxReadyCnt >= 2) break;
+        }
+      }
+      const boxTeamReady = _boxReadyCnt >= 2;
       if (nearReady && boxTeamReady) {
         effPoliceBrake = true;
         policeThrottleCmd = 0;
@@ -9200,7 +9357,7 @@ function updatePoliceAI(dt, stage) {
     }
 
     stepVehiclePhysics(p, {
-      steer: desiredSteer,
+      steer: _finalSteer,
       throttle: policeThrottleCmd,
       brake: policeBrakeCmd,
       handbrake: false,
@@ -9208,7 +9365,7 @@ function updatePoliceAI(dt, stage) {
       maxSpeed: pMaxSpeed,
       boostBonus: rubberBandBoost,
     }, dt);
-    if (wantReverse && p.vLong < -12) p.vLong = -12;
+    if (wantReverse && p.vLong < -9.5) p.vLong = -9.5;
 
     // #1 고속도로 중앙분리대(3.5m) 물리 경계 동기화 + #4 도심 건물 외벽 양방향 경계
     const pCityMaxLat = (stage.theme === 'seoul' || stage.theme === 'busan_city') ? (stage.roadWidth * 0.5 + 6.4 - 1.15) : maxLat;
@@ -9265,7 +9422,7 @@ function updatePoliceAI(dt, stage) {
       p.x -= pushDir * 1.9;
       player.vLong *= 0.92;
       player.speed = player.vLong;
-      p.vLong *= 0.80;
+      p.vLong = Math.max(0, p.vLong * 0.80);
       p.speed = p.vLong;
       shakeMag = 0.68;
       spawnParticles(p.mesh.position, 0xffd166, 9, 12);
@@ -9273,19 +9430,22 @@ function updatePoliceAI(dt, stage) {
       flashEdge();
 
       // 경찰차 HP 바 표시 & 색상 업데이트
+      const _pUd = p.mesh && p.mesh.userData;
       if (p.hp > 0) {
         const hpRatio = Math.max(0.05, p.hp / (p.maxHp || POLICE_AI_CONFIG.maxHp));
-        p.mesh.userData.hpBg.visible = false;
-        p.mesh.userData.hpFill.visible = false;
-        p.mesh.userData.hpFill.scale.x = hpRatio;
-        p.mesh.userData.hpFill.position.x = -(1 - hpRatio) * 0.86;
-        p.mesh.userData.hpFill.material.color.setHex(hpRatio < 0.4 ? 0xff4757 : 0xfde047);
+        if (_pUd && _pUd.hpBg) _pUd.hpBg.visible = false;
+        if (_pUd && _pUd.hpFill) {
+          _pUd.hpFill.visible = false;
+          _pUd.hpFill.scale.x = hpRatio;
+          _pUd.hpFill.position.x = -(1 - hpRatio) * 0.86;
+          if (_pUd.hpFill.material) _pUd.hpFill.material.color.setHex(hpRatio < 0.4 ? 0xff4757 : 0xfde047);
+        }
       } else {
         // #3 테이크다운 성공! ±45° 급조향 → ±90° 측면 전복(지면 침투 없음) + 비상등 + 검은 연기 + 충돌 유지
         initPoliceTakedown(p, -pushDir);
-        p.mesh.userData.hpBg.visible = false;
-        p.mesh.userData.hpFill.visible = false;
-        p.mesh.userData.visionCone.visible = false;
+        if (_pUd && _pUd.hpBg) _pUd.hpBg.visible = false;
+        if (_pUd && _pUd.hpFill) _pUd.hpFill.visible = false;
+        if (_pUd && _pUd.visionCone) _pUd.visionCone.visible = false;
         crashedPoliceCount++;
         takedownCount++;
         hitstopTimer = POLICE_AI_CONFIG.takedownHitstopSec;
@@ -9330,8 +9490,8 @@ function updatePoliceAI(dt, stage) {
           _tmpVec.set((a.x + b.x) * 0.5, getRoadY((a.z + b.z) * 0.5, stage) + 0.65, (a.z + b.z) * 0.5);
           spawnParticles(_tmpVec, 0xfde047, 2, 6);
         }
-        a.mesh.position.set(a.x, getRoadY(a.z, stage), a.z);
-        b.mesh.position.set(b.x, getRoadY(b.z, stage), b.z);
+        if (a.mesh) a.mesh.position.set(a.x, getRoadY(a.z, stage), a.z);
+        if (b.mesh) b.mesh.position.set(b.x, getRoadY(b.z, stage), b.z);
       }
     }
   }
@@ -9372,13 +9532,25 @@ function updatePoliceAI(dt, stage) {
           p.trafficHitCooldown = 0.45;
           if (p.state !== PoliceState.CRASHED && relSpd > 8) {
             p.hp = Math.max(0, p.hp - Math.min(8, 2 + relSpd * 0.14));
+            const _ptUd = p.mesh && p.mesh.userData;
             if (p.hp > 0) {
               const hpRatio = Math.max(0.05, p.hp / (p.maxHp || POLICE_AI_CONFIG.maxHp));
-              p.mesh.userData.hpBg.visible = false;
-              p.mesh.userData.hpFill.visible = false;
-              p.mesh.userData.hpFill.scale.x = hpRatio;
-              p.mesh.userData.hpFill.position.x = -(1 - hpRatio) * 0.86;
-              p.mesh.userData.hpFill.material.color.setHex(hpRatio < 0.4 ? 0xff4757 : 0xfde047);
+              if (_ptUd && _ptUd.hpBg) _ptUd.hpBg.visible = false;
+              if (_ptUd && _ptUd.hpFill) {
+                _ptUd.hpFill.visible = false;
+                _ptUd.hpFill.scale.x = hpRatio;
+                _ptUd.hpFill.position.x = -(1 - hpRatio) * 0.86;
+                if (_ptUd.hpFill.material) _ptUd.hpFill.material.color.setHex(hpRatio < 0.4 ? 0xff4757 : 0xfde047);
+              }
+            } else {
+              initPoliceTakedown(p, p.x >= t.x ? 1 : -1);
+              if (_ptUd && _ptUd.hpBg) _ptUd.hpBg.visible = false;
+              if (_ptUd && _ptUd.hpFill) _ptUd.hpFill.visible = false;
+              if (_ptUd && _ptUd.visionCone) _ptUd.visionCone.visible = false;
+              crashedPoliceCount++;
+              _tmpVec.set(p.x, getRoadY(p.z, stage) + 0.8, p.z);
+              spawnParticles(_tmpVec, 0xff4757, 12, 13);
+              if (Math.hypot(p.x - player.x, p.z - player.z) < 60) sound.playCrash(1.0);
             }
           }
           _tmpVec.set((p.x + t.x) * 0.5, getRoadY((p.z + t.z) * 0.5, stage) + 0.65, (p.z + t.z) * 0.5);
@@ -9734,6 +9906,8 @@ function updateSimulation(dt) {
       player.x += (safeStartX - player.x) * Math.min(1, dt * 8.0);
       player.yaw = Math.atan(getRoadSlopeX(player.z, stage));
       player.vLong = rollUnits;
+      player.gear = 3;
+      player.rpm = 2600 + Math.sin(stageTime * 6.0) * 60;
     }
     player.vLat = 0;
     player.yawRate = 0;
@@ -9885,7 +10059,7 @@ function updateSimulation(dt) {
   if (playerCar.userData.headlightGlows) {
     playerCar.userData.headlightGlows.forEach((sp) => { sp.material.opacity = nightLightsOn ? 0.52 : 0.0; });
   }
-  if (playerCar.userData.brakeGlows) {
+  if (playerCar.userData.brakeGlows) { // braking boost applied via bOp
     const bOp = player.isBraking ? 0.58 : (nightLightsOn ? 0.22 : 0.0);
     playerCar.userData.brakeGlows.forEach((sp) => { sp.material.opacity = bOp; });
   }
@@ -9920,12 +10094,19 @@ function updateSimulation(dt) {
         const baseZ = spawnBehind
           ? Math.max(20, player.z - 60 - Math.random() * 80)
           : Math.min(stage.length + 60, player.z + 210 + Math.random() * 140);
-        const respOff = poolFar[tc.laneIndex] !== undefined ? poolFar[tc.laneIndex] : tc.laneOffset;
+        if (!poolFar || !poolFar.length) continue;
+        const respOff = poolFar[tc.laneIndex] !== undefined ? poolFar[tc.laneIndex] : poolFar[0];
         if (!window.isTrafficSlotClear || window.isTrafficSlotClear(baseZ, respOff, tc.halfL || 2.3, tc, stage)) {
           tc.z = baseZ;
           tc.laneOffset = respOff;
           tc.x = getRoadCenterX(tc.z, stage) + tc.laneOffset;
           tc.yaw = Math.atan(getRoadSlopeX(tc.z, stage)) + (tc.isOncoming ? Math.PI : 0);
+          tc.lcState = 'NONE';
+          tc.lcDir = 0;
+          tc.lcProgress = 0;
+          tc.lcCooldown = 14 + Math.random() * 14;
+          tc.stoppedAtSignal = false;
+          tc.brakingForPlayer = false;
           tc.cruiseSpeed = rollTrafficCruiseSpeed(stage);
           tc.vLong = tc.cruiseSpeed;
           tc.speed = tc.cruiseSpeed;
@@ -9940,7 +10121,7 @@ function updateSimulation(dt) {
     if (_st === 'BLINK' || _st === 'MOVING') activeLaneChangers++;
   }
   for (const t of activeTraffic) {
-    if (t.hitCooldown > 0) t.hitCooldown -= dt;
+    if (t.hitCooldown > 0) t.hitCooldown = Math.max(0, t.hitCooldown - dt);
     const tNight = isStageHeadlightsActive(stage, t.z);
     let wantBrake = t.isDisabled || t.hitCooldown > 0.25;
     let targetSpeed = t.isDisabled ? 0 : t.cruiseSpeed;
@@ -9965,6 +10146,7 @@ function updateSimulation(dt) {
         return false;
       };
       t.brakingForPlayer = false;
+      t.stoppedAtSignal = false;
       for (const other of activeTraffic) {
         if (other === t) continue;
         if (scanAhead(other, other.isDisabled ? 0 : other.vLong, false)) break;
@@ -10015,13 +10197,16 @@ function updateSimulation(dt) {
 
     const isAdjacentLaneClear = (candOff, extraFront = 18) => {
       const candX = getRoadCenterX(t.z, stage) + candOff;
-      for (const o of trafficCars) {
+      for (const o of activeTraffic) {
         if (o === t) continue;
         if (Math.abs(o.x - candX) < 2.25 && Math.abs(o.z - t.z) < ((t.halfL || 2.3) + (o.halfL || 2.3) + extraFront)) {
           return false;
         }
       }
       if (Math.abs(player.x - candX) < 2.2 && Math.abs(player.z - t.z) < 20) return false;
+      for (const p of policeCars) {
+        if (p.state !== PoliceState.CRASHED && Math.abs(p.x - candX) < 2.3 && Math.abs(p.z - t.z) < 22) return false;
+      }
       for (const rb of roadblockCars) {
         if (Math.abs(rb.x - candX) < 2.3 && Math.abs(rb.z - t.z) < 24) return false;
       }
@@ -10082,7 +10267,9 @@ function updateSimulation(dt) {
           }
         }
       } else if (t.lcState === 'MOVING') {
-        const destOff = tPool[t.targetLaneIndex];
+        const safeDestIdx = Math.max(0, Math.min(tPool.length - 1, t.targetLaneIndex ?? t.laneIndex));
+        t.targetLaneIndex = safeDestIdx;
+        const destOff = tPool[safeDestIdx];
         const startOff = (t.lcStartOff !== undefined) ? t.lcStartOff : t.laneOffset;
         t.lcDuration = t.lcDuration || 1.65;
         // 정지/저속 시 횡이동 속도 비례 감쇠 (vLong === 0 -> 횡이동 0.000m!)
@@ -10111,7 +10298,7 @@ function updateSimulation(dt) {
         if (t.mtnWaitTimer >= 0.75) {
           const oncX = getRoadCenterX(t.z, stage) + oncOff;
           let oncClear = true;
-          for (const o of trafficCars) {
+          for (const o of activeTraffic) {
             if (o === t) continue;
             if (Math.abs(o.x - oncX) < 2.4 && o.z - t.z > -35 && o.z - t.z < 75) { oncClear = false; break; }
           }
@@ -10131,7 +10318,7 @@ function updateSimulation(dt) {
         wantBrake = false;
         targetSpeed = t.cruiseSpeed;
         const diff = oncOff - t.laneOffset;
-        if (Math.abs(diff) > 0.1) t.laneOffset += Math.sign(diff) * 2.4 * dt;
+        if (Math.abs(diff) > 0.1 && t.vLong > 0.5) t.laneOffset += Math.sign(diff) * 2.4 * Math.min(1, t.vLong / 6.0) * dt;
         if (t.z > (t.mtnPassZ || 0) + 12) {
           t.mtnPassState = 'BLINK_IN';
           t.lcDir = -1; // 화면 오른쪽(-X, 정방향 복귀)
@@ -10147,13 +10334,14 @@ function updateSimulation(dt) {
         wantBrake = false;
         targetSpeed = t.cruiseSpeed;
         const diff = homeOff - t.laneOffset;
-        if (Math.abs(diff) <= 2.4 * dt) {
+        const retStep = 2.4 * Math.min(1, Math.max(0, t.vLong) / 6.0) * dt;
+        if (Math.abs(diff) <= retStep && retStep > 0) {
           t.laneOffset = homeOff;
           t.mtnPassState = 'NONE';
           t.lcState = 'NONE';
           t.lcDir = 0;
-        } else {
-          t.laneOffset += Math.sign(diff) * 2.4 * dt;
+        } else if (retStep > 0) {
+          t.laneOffset += Math.sign(diff) * retStep;
         }
       } else {
         t.mtnWaitTimer = 0;
@@ -10195,7 +10383,7 @@ function updateSimulation(dt) {
       t.yawRate = 0;
 
       // 곡선 도로 접선 기준 차로 중심선(레일) 따라 이동
-      t.z += dirSign * t.vLong * dt;
+      t.z = Math.max(-60, t.z + dirSign * t.vLong * dt);
       const roadCenterNow = getRoadCenterX(t.z, stage);
       t.x = roadCenterNow + t.laneOffset;
       const roadYaw = Math.atan(getRoadSlopeX(t.z, stage)) + (t.isOncoming ? Math.PI : 0);
@@ -10246,7 +10434,14 @@ function updateSimulation(dt) {
           t.laneOffset = respOff;
           t.lcState = 'NONE';
           t.lcDir = 0;
+          t.lcProgress = 0;
+          t.lcCooldown = 14 + Math.random() * 14;
           t.mtnPassState = 'NONE';
+          t.mtnPassZ = 0;
+          t.mtnWaitTimer = 0;
+          t.stoppedAtSignal = false;
+          t.brakingForPlayer = false;
+          t.hitCooldown = 0;
           t.isDisabled = false;
           t.hazardsOn = false;
           t.isBraking = false;
@@ -10424,7 +10619,9 @@ function updateSimulation(dt) {
       dp.x += dp.vx * dt;
       dp.y += dp.vy * dt;
       dp.z += dp.vz * dt;
-      dp.mesh.position.set(dp.x, Math.max(getRoadY(dp.z, stage) + 0.15, dp.y), dp.z);
+      const _dpMinY = getRoadY(dp.z, stage) + 0.15;
+      if (dp.y < _dpMinY) { dp.y = _dpMinY; dp.vy = Math.abs(dp.vy) * 0.25; }
+      dp.mesh.position.set(dp.x, dp.y, dp.z);
       dp.mesh.rotation.x += dp.rx * dt;
       dp.mesh.rotation.z += dp.rz * dt;
       continue;
@@ -10452,7 +10649,7 @@ function updateSimulation(dt) {
     let dpHit = false;
     for (const p of policeCars) { if (hitCheck(p)) { dpHit = true; break; } }
     if (dpHit) continue;
-    for (const t of trafficCars) { if (!t.isDecorative && hitCheck(t)) break; }
+    for (const t of activeTraffic) { if (!t.isDecorative && hitCheck(t)) break; }
   }
 
   // 롤링 청크 가시성 & 야간 가로등/건물 불빛 갱신 (60fps 유지)
@@ -10730,6 +10927,8 @@ function updateSimulation(dt) {
   sound.update(dt, true, rpmNorm, throttleLoad, player.isDrifting, player.isBoosting, activeSirens.slice(0, POLICE_AI_CONFIG.maxSirenVoices), player.shiftCutTimer > 0);
 
   // Win / Fail Checks
+  if (!Number.isFinite(player.hp)) player.hp = 100;
+  player.hp = Math.max(0, Math.min(100, player.hp));
   if (player.hp <= 0) {
     sound.playCrash(1.4);
     openResult(false, '차량 파손!', '경찰의 추격과 충돌로 차량이 더 이상 움직일 수 없습니다.');
@@ -10747,6 +10946,7 @@ function updateSimulation(dt) {
       if (!isRest && player.detection > 40 && player.seenByPolice) {
         showBanner('경찰 시야에서 벗어나세요! (탐지 게이지 높음)', 'danger', 0.5);
       } else if (speedKmh > 30) {
+        player.hideoutHoldTimer = Math.max(0, (player.hideoutHoldTimer || 0) - dt * 0.8);
         showBanner('쉼터 진입! 브레이크(↓)로 속도를 줄이세요!', 'warn', 0.5);
       } else {
         player.hideoutHoldTimer += dt;
@@ -10758,8 +10958,11 @@ function updateSimulation(dt) {
           return;
         }
       }
-    } else if (player.z > hz + 35) {
-      showBanner(isRest ? '쉼터를 지나쳤습니다! 후진하거나 재시작(R)하세요.' : '은신 지점을 지나쳤습니다! 후진하거나 재시작(R)하세요.', 'warn', 0.6);
+    } else {
+      player.hideoutHoldTimer = Math.max(0, (player.hideoutHoldTimer || 0) - dt * 0.8);
+      if (player.z > hz + 35) {
+        showBanner(isRest ? '쉼터를 지나쳤습니다! 후진하거나 재시작(R)하세요.' : '은신 지점을 지나쳤습니다! 후진하거나 재시작(R)하세요.', 'warn', 0.6);
+      }
     }
   } else if (stage.objectiveType === 'ESCAPE_ALL_POLICE') {
     stage7TotalDist += Math.max(0, (player.vLong || 0) * dt);
@@ -10767,8 +10970,9 @@ function updateSimulation(dt) {
       const wrapShift = 6000;
       player.z -= wrapShift;
       for (const pc of policeCars) pc.z -= wrapShift;
-      for (const tc of trafficCars) tc.z -= wrapShift;
+      for (const tc of trafficCars) { tc.z -= wrapShift; if (tc.mtnPassZ) tc.mtnPassZ -= wrapShift; }
       for (const rb of roadblockCars) rb.z -= wrapShift;
+      for (const dp of destructibleProps) { dp.z -= wrapShift; if (dp.mesh) dp.mesh.position.z = dp.z; }
     }
     let minD = 9999;
     let inRange = 0;
@@ -10779,7 +10983,7 @@ function updateSimulation(dt) {
       if (d <= 160) inRange++;
     }
     stage7NearestPoliceDist = minD;
-    if (inRange === 0) {
+    if (inRange === 0 && policeCars.length > 0) {
       stage7EscapeHoldTimer += dt;
       showBanner(`경찰 따돌리기 유지 중... ${stage7EscapeHoldTimer.toFixed(1)} / 3.0s`, 'stealth', 0.4);
       if (stage7EscapeHoldTimer >= 3.0 && !stage7Cleared) {
@@ -10800,14 +11004,34 @@ function updateSimulation(dt) {
   updateHUDLive(stage, activeCount);
 }
 
+let _hudEls = null;
+function _getHudEls() {
+  if (!_hudEls) {
+    _hudEls = {
+      speed: document.getElementById('hud-speed'),
+      gear: document.getElementById('hud-gear'),
+      rpmVal: document.getElementById('hud-rpm-val'),
+      rpmFill: document.getElementById('hud-rpm-fill'),
+      hp: document.getElementById('hud-hp'),
+      td: document.getElementById('hud-td'),
+      polCount: document.getElementById('hud-police-count'),
+    };
+  }
+  return _hudEls;
+}
 function updateHUDLive(stage, activePoliceCount) {
-  const speedKmh = Math.max(0, Math.round(Math.abs(player.speed) * PHYSICS_CONFIG.kmPerUnit));
-  document.getElementById('hud-speed').textContent = speedKmh;
-  document.getElementById('hud-gear').textContent = (player.driveMode === 'N') ? 'N' : ((player.driveMode === 'R' || player.speed < -1) ? 'R' : `D${player.gear}`);
-  const rpmRounded = Math.round(player.rpm);
-  const rpmPct = THREE.MathUtils.clamp(((player.rpm - TRANSMISSION_CONFIG.idleRpm) / (TRANSMISSION_CONFIG.maxRpm - TRANSMISSION_CONFIG.idleRpm)) * 100, 4, 100);
-  document.getElementById('hud-rpm-val').textContent = rpmRounded.toLocaleString();
-  document.getElementById('hud-rpm-fill').style.width = `${rpmPct}%`;
+  const _he = _getHudEls();
+  const safeSpd = Math.abs(player.speed || 0) < 0.08 ? 0 : Math.abs(player.speed || 0);
+  const speedKmh = Math.max(0, Math.round(safeSpd * PHYSICS_CONFIG.kmPerUnit));
+  const spdStr = String(speedKmh);
+  if (_he.speed && _he.speed.textContent !== spdStr) _he.speed.textContent = spdStr;
+  const gearStr = (player.driveMode === 'N') ? 'N' : ((player.driveMode === 'R' || player.speed < -1) ? 'R' : `D${player.gear}`);
+  if (_he.gear && _he.gear.textContent !== gearStr) _he.gear.textContent = gearStr;
+  const rpmRounded = Number.isFinite(player.rpm) ? Math.round(player.rpm) : TRANSMISSION_CONFIG.idleRpm;
+  const rpmPct = THREE.MathUtils.clamp(((rpmRounded - TRANSMISSION_CONFIG.idleRpm) / (TRANSMISSION_CONFIG.maxRpm - TRANSMISSION_CONFIG.idleRpm)) * 100, 4, 100);
+  const rpmStr = rpmRounded.toLocaleString();
+  if (_he.rpmVal && _he.rpmVal.textContent !== rpmStr) _he.rpmVal.textContent = rpmStr;
+  if (_he.rpmFill) _he.rpmFill.style.width = `${rpmPct.toFixed(1)}%`;
 
   const boostPct = Math.round((player.nitro / PHYSICS_CONFIG.nitroMax) * 100);
   const boostValEl = document.getElementById('hud-boost-val');
@@ -10839,7 +11063,7 @@ function updateHUDLive(stage, activePoliceCount) {
       : `최단 ${nearest}`;
     const pct = stage7EscapeHoldTimer > 0
       ? Math.min(100, (stage7EscapeHoldTimer / 3.0) * 100)
-      : THREE.MathUtils.clamp((stage7NearestPoliceDist / 160) * 100, 0, 100);
+      : THREE.MathUtils.clamp(((stage7NearestPoliceDist >= 9000 ? 160 : stage7NearestPoliceDist) / 160) * 100, 0, 100);
     document.getElementById('hud-progress-fill').style.width = `${pct}%`;
   } else {
     document.getElementById('hud-dist-label').textContent = stage.hideoutMode === 'REST'
@@ -10902,7 +11126,8 @@ function updateHUDLive(stage, activePoliceCount) {
     hpFillEl.style.background = hpPct > 55 ? '#2ed573' : (hpPct >= 25 ? '#ffa502' : '#ff4757');
   }
   document.getElementById('hud-td').textContent = `TD ${takedownCount}`;
-  document.getElementById('hud-police-count').textContent = `추격 ${activePoliceCount}대`;
+  const _safePolCnt = Math.max(0, activePoliceCount || 0);
+  if (_he.polCount) { const _ps = `추격 ${_safePolCnt}대`; if (_he.polCount.textContent !== _ps) _he.polCount.textContent = _ps; }
 
   // Draw speed lines FX & radar
   drawSpeedLines(speedKmh);
@@ -11035,6 +11260,8 @@ function playCutscene(cfg, onDone, keepMode = false) {
 }
 
 function triggerEndingCutscene() {
+  if (typeof stopStageClearAutoTimer === 'function') stopStageClearAutoTimer();
+  if (typeof sound !== 'undefined' && sound && sound.update) sound.update(0, false, 0, 0, false, false, [], false);
   gameMode = 'ENDING';
   endingTime = 0;
   sound.playEnding();
@@ -11385,7 +11612,9 @@ function clearAllInputs() {
   document.querySelectorAll('#touch-controls .pressed').forEach((el) => el.classList.remove('pressed'));
 }
 window.addEventListener('blur', clearAllInputs);
+window.addEventListener('blur', () => { if (typeof resetAllInputs === 'function') resetAllInputs(); });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && typeof resetAllInputs === 'function') resetAllInputs();
   if (document.hidden) clearAllInputs();
 });
 
@@ -11428,6 +11657,7 @@ if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
  * 12. RESIZE & MAIN LOOP
  * ============================================================================ */
 function handleResize() {
+  if (!window.innerWidth || !window.innerHeight) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
@@ -11440,7 +11670,7 @@ window.addEventListener('resize', handleResize);
 
 function animate(ts) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, lastFrameTime ? (ts - lastFrameTime) / 1000 : 0.016);
+  const dt = Math.min(0.05, Math.max(0.001, lastFrameTime ? (ts - lastFrameTime) / 1000 : 0.016));
   lastFrameTime = ts;
 
   if (bannerTimer > 0) {
@@ -11568,7 +11798,7 @@ function animate(ts) {
       _finalCompositeMat.uniforms.tBloom.value = _bloomRTA.texture;
       if (typeof player !== 'undefined' && _finalCompositeMat.uniforms.uSpeedBlur) {
         const _sb = Math.max(0, Math.min(1.0, (Math.abs(player.speed || 0) - 18) / 48));
-        _finalCompositeMat.uniforms.uSpeedBlur.value = _sb;
+        _finalCompositeMat.uniforms.uSpeedBlur.value = Math.max(0, Math.min(0.9, Number.isFinite(_sb) ? _sb : 0));
       }
       if (_finalCompositeMat.uniforms.uShadowTint && typeof currentStageIdx === 'number') {
         if (currentStageIdx === 3 || currentStageIdx === 6) _finalCompositeMat.uniforms.uShadowTint.value.set(0.84, 0.92, 1.15);
@@ -11630,7 +11860,47 @@ window.onload = () => {
 
 window._setStageTime = (t) => { stageTime = t; _lastSigStateKey = ''; updateCitySignalLights(STAGES[currentStageIdx]); updateWorldChunkVisibility(player.z, STAGES[currentStageIdx]); };
 window._getSignalFlareDebug = () => ({ stageTime, sig: getCitySignalState(stageTime), cityFlares: citySignalFlares.length, sample: citySignalFlares[0] ? { x: citySignalFlares[0].glow.position.x, headX: citySignalFlares[0].headX, hex: citySignalFlares[0].glow.material.color.getHexString(), op: citySignalFlares[0].glow.material.opacity } : null, mtnFlares: mountainFlashFlares.length, mtnSample: mountainFlashFlares[0] ? { vis: mountainFlashFlares[0].glow.visible, op: mountainFlashFlares[0].glow.material.opacity } : null });
-window._getCitySignalDebug = () => ({ cycle: getCitySignalState(stageTime), intersections: cityIntersectionZs.length, crossTraffic: crossTrafficCars.length, signalMats: { r: _citySigLampMats.red.color.getHex(), a: _citySigLampMats.amber.color.getHex(), g: _citySigLampMats.green.color.getHex() } });
+window._getCitySignalDebug = () => {
+  const poles = [];
+  let pedCount = 0;
+  let barricadeCount = 0;
+  let clearPatches = 0;
+  let crossRoadW = null;
+  if (typeof worldGroup !== 'undefined' && worldGroup) {
+    worldGroup.traverse((obj) => {
+      if (obj.userData && obj.userData.isIntersectionBarricade) barricadeCount++;
+      if (obj.userData && obj.userData.isIntersectionClearPatch) clearPatches++;
+      if (obj.userData && obj.userData.isCrossRoad && crossRoadW === null) crossRoadW = obj.userData.crossW;
+      if (obj.userData && obj.userData.isCornerSignalPole && poles.length < 4) {
+        poles.push({
+          id: obj.userData.signalId,
+          rotYRad: Number(obj.rotation.y.toFixed(4)),
+          rotDeg: obj.userData.signalRotDeg,
+          phase: obj.userData.signalPhase,
+          faceLabel: obj.userData.signalFaceLabel,
+          localX: Number(obj.position.x.toFixed(2)),
+          localZ: Number(obj.position.z.toFixed(2)),
+        });
+      }
+    });
+  }
+  const st = STAGES[currentStageIdx];
+  return {
+    cycle: getCitySignalState(stageTime),
+    stageId: st ? st.id : -1,
+    roadWidth: st ? st.roadWidth : null,
+    medianWidth: st ? (st.medianWidth || 0) : null,
+    crossRoadW,
+    intersections: cityIntersectionZs.length,
+    crossTraffic: crossTrafficCars.length,
+    clearPatches,
+    pedCount,
+    barricadeCount,
+    firstIntersectionSignals: poles,
+    signalMatsMain: { r: _citySigLampMatsMain.red.color.getHex(), a: _citySigLampMatsMain.amber.color.getHex(), g: _citySigLampMatsMain.green.color.getHex() },
+    signalMatsCross: { r: _citySigLampMatsCross.red.color.getHex(), a: _citySigLampMatsCross.amber.color.getHex(), g: _citySigLampMatsCross.green.color.getHex() },
+  };
+};
 </script>
 </body>
 </html>
